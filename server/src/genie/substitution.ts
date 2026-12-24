@@ -11,8 +11,8 @@ export interface Asked {
 
 const plain = (text: string) => ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
 
-// "not the masala dosa" or "instead of paneer biryani" names what is not wanted.
-const UNWANTED = /(?: no| not| remove| drop| without| instead of| rather than)(?: the| my| a| an)? $/;
+// "not the masala dosa" or "swap the masala dosa" names what is not wanted.
+const UNWANTED = /(?: no| not| remove| drop| swap| replace| change| without| instead of| than)(?: the| my| a| an)? $/;
 
 /**
  * Menu dishes and restaurants named in a message. A dish is recognised by two or
@@ -26,18 +26,15 @@ export async function readAsked(message: string): Promise<Asked> {
     const words = plain(name.split(" (")[0]!).trim().split(" ");
     for (let from = 0; from <= words.length - 2; from++) phrases.add(words.slice(from).join(" "));
   }
-  const found = [...phrases].filter((phrase) =>
-    [` ${phrase} `, ` ${phrase}s `].some((form) => {
-      const at = text.indexOf(form);
-      return at >= 0 && !UNWANTED.test(text.slice(0, at + 1));
-    }),
-  );
+  const present = [...phrases].filter((p) => text.includes(` ${p} `) || text.includes(` ${p}s `));
+  // Only the longest match counts: "egg fried rice" must not be met by any other "fried rice".
+  const longest = present.filter((p) => !present.some((other) => other !== p && ` ${other} `.includes(` ${p} `)));
+  const wanted = longest.filter((p) => !UNWANTED.test(text.slice(0, text.indexOf(` ${p}`) + 1)));
   // Restaurant names are two words and a number, and so may be one that does not exist.
   const kinds = new Set(((await Restaurant.distinct("name")) as string[]).map((n) => plain(n.replace(/ \d+$/, ""))));
   const restaurant = [...text.matchAll(/(?= ([a-z]+ [a-z]+) (\d+) )/g)].find((m) => kinds.has(` ${m[1]} `));
   return {
-    // "egg fried rice" must not be satisfied by any other "fried rice".
-    dishes: found.filter((p) => !found.some((other) => other !== p && ` ${other} `.includes(` ${p} `))),
+    dishes: wanted,
     restaurant: restaurant && `${restaurant[1]} ${restaurant[2]}`,
   };
 }

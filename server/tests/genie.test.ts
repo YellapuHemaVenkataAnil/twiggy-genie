@@ -19,7 +19,8 @@ const call = (name: string, args: Record<string, unknown> = {}): Part => ({ func
 
 let app: Awaited<ReturnType<typeof startTestApp>>;
 beforeAll(async () => {
-  app = await startTestApp(llm);
+  // Production trusts the proxy's client address, so each customer gets its own chat rate limit.
+  app = await startTestApp(llm, { NODE_ENV: "production" });
 });
 afterAll(() => app.stop());
 beforeEach(() => {
@@ -27,7 +28,9 @@ beforeEach(() => {
   requests.length = 0;
 });
 
+let customers = 0;
 async function customer(profile: object = {}) {
+  const address = `10.1.0.${++customers}`;
   const res = await app.api
     .post("/api/eval/token")
     .send({ diet: "veg", allergens: [], city: "Bengaluru", budget: 500, ...profile })
@@ -40,6 +43,7 @@ async function customer(profile: object = {}) {
       const reply = await app.api
         .post("/api/chat")
         .set(auth)
+        .set("X-Forwarded-For", address)
         .send({ message, conversation_id: conversation })
         .expect(200);
       const events = reply.text
@@ -159,7 +163,13 @@ describe("restrictions and safety", () => {
     expect(turn.calls).toEqual([]);
   });
 
-  it.each(["a masala dosa", "a dosa", "remove the paneer biryani and get me something else"])(
+  it.each([
+    "a masala dosa",
+    "a dosa",
+    "remove the paneer biryani and get me something else",
+    "swap the paneer butter masala for something less spicy",
+    "something cheaper than the paneer biryani",
+  ])(
     "adds without asking for %j",
     async (message) => {
       const me = await customer();
