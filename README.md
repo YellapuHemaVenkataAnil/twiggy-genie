@@ -128,7 +128,11 @@ One service serves the web app, the API and `/mcp`; [render.yaml](render.yaml) d
 
 ## Test logins
 
-To be added with the live deployment.
+| Email | Password | Profile |
+|---|---|---|
+| demo@twiggy.example | genie-demo-2026 | Vegetarian, peanut allergy, Bengaluru, budget ₹500 |
+
+This is a shared demo account. You can also create your own.
 
 ## AI usage log
 
