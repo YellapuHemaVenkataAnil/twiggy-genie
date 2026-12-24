@@ -12,7 +12,7 @@ import * as out from "./outputs.js";
 function instructionsFor(user: UserDoc): string {
   const allergies = [...user.allergens, ...user.unverifiedAllergens].join(", ") || "none";
   return [
-    "Twiggy food delivery. Prices are in rupees.",
+    "Twiggy food delivery. Prices are in rupees. There is no delivery fee or tax: a total is what the customer pays.",
     `This customer: diet ${user.diet}; allergies ${allergies}; city ${user.city}; usual budget ₹${user.budget}.`,
     "Flow: search_restaurants, add_to_cart, preview_order, show the preview, wait for the customer to say yes, place_order.",
     "Never call place_order without that yes. Set a confirm_ flag only if the customer approved that specific point.",
@@ -117,7 +117,7 @@ export function buildMcpServer(user: UserDoc, rules: Rules, menu: string[]): Mcp
     {
       title: "Preview the order",
       description:
-        "Price the cart and get a confirmation_id valid for 10 minutes. This does NOT order. Show the items, total, address and warnings to the customer and wait for their yes.",
+        "Price the cart and get a confirmation_id valid for 10 minutes. This does NOT order. Show the items, total, address and warnings to the customer and wait for their yes. The total is final: there is no delivery fee or tax.",
       inputSchema: z.object({}),
       outputSchema: out.previewOutput,
       annotations: writes,

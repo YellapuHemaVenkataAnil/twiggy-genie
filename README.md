@@ -13,7 +13,7 @@ Order food from any AI assistant, over MCP. A commerce backend, an MCP server an
 | Password reset with a 6-digit code by email | Done; needs a Brevo key and verified sender |
 | `POST /api/eval/token` | Done |
 | Search, menus, carts, orders, simulator | Done |
-| MCP server at `/mcp` | Done; checked with MCP Inspector locally and with the MCP SDK client on the live URL. Not yet tried in a desktop client |
+| MCP server at `/mcp` | Done; on the live URL checked with MCP Inspector, and a full order (search, preview, yes, place, track) placed from Claude Desktop |
 | Genie agent and web app | Done |
 | Streaming replies with tool trace (G1), live order tracking (G3) | Done |
 | Hinglish | Works for a basic order; lightly tested, and some replies built by code are in English |
@@ -108,8 +108,10 @@ claude mcp add --transport http twiggy http://localhost:3000/mcp --header "Autho
 Claude Desktop (through the `mcp-remote` bridge, in `claude_desktop_config.json`):
 
 ```json
-{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${AUTH}"], "env": { "AUTH": "Bearer <token>" } } } }
+{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "https://twiggy-genie-spk4.onrender.com/mcp", "--header", "Authorization:${AUTH}"], "env": { "AUTH": "Bearer <token>" } } } }
 ```
+
+On Windows use `"command": "cmd"` and put `"/c", "npx"` at the start of `args`. Quit Claude from the system tray after editing, then wait about 30 seconds before the first message.
 
 ## API
 
