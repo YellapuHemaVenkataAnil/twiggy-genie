@@ -44,7 +44,7 @@ const writes = { readOnlyHint: false, destructiveHint: false, openWorldHint: fal
 const consequential = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
 
 /** One server per request, bound to the authenticated user. No tool accepts a user id. */
-export function buildMcpServer(user: UserDoc, rules: Rules): McpServer {
+export function buildMcpServer(user: UserDoc, rules: Rules, menu: string[]): McpServer {
   const server = new McpServer(
     { name: "twiggy", version: "1.0.0" },
     { instructions: instructionsFor(user) },
@@ -55,7 +55,8 @@ export function buildMcpServer(user: UserDoc, rules: Rules): McpServer {
     {
       title: "Search restaurants and dishes",
       description:
-        "Find open restaurants and their matching dishes in the customer's city. Only dishes safe for the customer's diet and allergies are returned. Use dish_query, max_price, spice and max_eta_minutes to narrow results.",
+        "Find open restaurants and their matching dishes in the customer's city. Only dishes safe for the customer's diet and allergies are returned. Use dish_query, max_price, spice and max_eta_minutes to narrow results. " +
+        `The only dishes this customer can get right now are: ${menu.join(", ") || "none"}. Never offer any other.`,
       inputSchema: z.object(searchShape),
       outputSchema: out.searchOutput,
       annotations: readOnly,

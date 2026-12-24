@@ -129,6 +129,32 @@ describe("restrictions and safety", () => {
     expect((await me.say("add it anyway")).results[0].ok).toBe(false);
   });
 
+  it("stops endless searching and still answers", async () => {
+    const me = await customer();
+    script = Array.from({ length: 4 }, () => [call("search_restaurants", { dish_query: "nothing" })]);
+    script.push([{ text: "Nothing matches that." }]);
+    const turn = await me.say("chicken biryani");
+    expect(turn.text).toContain("Nothing matches");
+    const offered = requests.at(-1)!.tools.map((t) => t.name);
+    expect(offered).not.toContain("search_restaurants");
+    expect(offered).toContain("add_to_cart");
+  });
+
+  it("corrects a claim of a choice that was never added", async () => {
+    const me = await customer();
+    script = [[{ text: "I picked Rogan Josh for you." }]];
+    expect((await me.say("surprise me")).text).toContain("Nothing has been added");
+  });
+
+  it("makes a claimed choice real, without ordering it", async () => {
+    const me = await customer();
+    script = [[{ text: "I have added a dosa." }], addDosa(), [{ text: "It is in your cart." }]];
+    const turn = await me.say("surprise me");
+    expect(turn.calls).toEqual(["add_to_cart", "preview_order"]);
+    expect(turn.text).not.toContain("Nothing has been added");
+    expect(await me.orders()).toHaveLength(0);
+  });
+
   it("cancels only when the customer asks", async () => {
     const me = await customer();
     script = [addDosa()];

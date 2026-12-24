@@ -20,6 +20,23 @@ export function constraintsFor(
   };
 }
 
+/**
+ * The dishes this customer can actually get: from open restaurants in their city
+ * and safe for them, without size suffixes. An assistant that sees this list has
+ * no reason to offer anything else. Names are third-party data, so only plain
+ * words are passed on.
+ */
+export async function availableDishNames(user: UserDoc, rules: Rules): Promise<string[]> {
+  const restaurants = await Restaurant.find({ city: user.city }).lean();
+  const open = restaurants.filter((r) => acceptsOrders(r, rules)).map((r) => r._id);
+  const dishes = await Dish.find({ restaurantId: { $in: open }, available: true }).lean();
+  const constraints = constraintsFor(user);
+  const names = dishes
+    .filter((dish) => blockReasons(dish, constraints).length === 0)
+    .map((dish) => dish.name.split(" (")[0]!);
+  return [...new Set(names)].filter((name) => /^[A-Za-z ]{1,40}$/.test(name)).sort();
+}
+
 // Restaurant descriptions are untrusted text and are deliberately never returned.
 export async function searchRestaurants(
   user: UserDoc,

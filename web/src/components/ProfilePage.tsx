@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../api";
 import type { Profile } from "../types";
 import { ProfileFields, readProfileForm } from "./ProfileFields";
+import { RecoveryCode } from "./RecoveryCode";
 
 export function ProfilePage({ profile, onSaved }: { profile: Profile; onSaved: (p: Profile) => void }) {
   const [message, setMessage] = useState("");
@@ -28,6 +29,44 @@ export function ProfilePage({ profile, onSaved }: { profile: Profile; onSaved: (
         <button className="btn">Save</button>
         {message && <p role="status" className="text-sm">{message}</p>}
       </form>
+      {profile.email && <NewRecoveryCode />}
+    </div>
+  );
+}
+
+function NewRecoveryCode() {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+
+  async function generate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const password = new FormData(event.currentTarget).get("password");
+    setError("");
+    try {
+      setCode((await api<{ recovery_code: string }>("POST", "/profile/recovery-code", { password })).recovery_code);
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }
+
+  return (
+    <div className="mx-auto mt-4 max-w-lg">
+      {code ? (
+        <RecoveryCode code={code} onDone={() => setCode("")} />
+      ) : (
+        <form onSubmit={generate} className="card space-y-3">
+          <h2 className="text-lg font-bold">Recovery code</h2>
+          <p className="text-sm text-stone-600">
+            Lost it, or never had one? Create a new one. Any earlier code stops working.
+          </p>
+          <label className="block text-sm font-medium">
+            Current password
+            <input className="field mt-1" name="password" type="password" required autoComplete="current-password" />
+          </label>
+          <button className="btn">Create new code</button>
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        </form>
+      )}
     </div>
   );
 }

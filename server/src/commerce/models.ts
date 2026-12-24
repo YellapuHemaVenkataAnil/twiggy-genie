@@ -12,6 +12,10 @@ const userSchema = new Schema(
     // Absent for evaluation users, so the unique index is partial.
     email: { type: String, lowercase: true, trim: true },
     passwordHash: { type: String },
+    // SHA-256 of the one-time recovery code. Only accounts with a password have one.
+    recoveryHash: { type: String },
+    // Raised on a password reset, which ends every token issued before it.
+    tokenVersion: { type: Number, default: 0 },
     isEval: { type: Boolean, default: false },
     diet: { type: String, enum: DIETS, required: true },
     allergens: { type: [{ type: String, enum: KNOWN_ALLERGENS }], default: [] },

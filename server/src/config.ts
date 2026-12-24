@@ -16,10 +16,15 @@ const schema = z.object({
   // Without a key the API and MCP server still run; only Genie's chat is unavailable.
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
-  GEMINI_FALLBACK_MODEL: z.string().default("gemini-3.1-flash-lite"),
+  // Comma separated, tried in order. Each model has its own free quota.
+  GEMINI_FALLBACK_MODEL: z.string().default("gemini-3.1-flash-lite,gemini-3-flash-preview"),
 });
 
 export type Config = z.infer<typeof schema>;
+
+export function geminiModels(config: Config): string[] {
+  return [config.GEMINI_MODEL, ...config.GEMINI_FALLBACK_MODEL.split(",")].map((m) => m.trim()).filter(Boolean);
+}
 
 export function rulesFrom(config: Config): Rules {
   return {

@@ -1,0 +1,159 @@
+# Architecture
+
+## System
+
+```mermaid
+flowchart LR
+  EXT[Claude, Cursor, MCP Inspector]
+  WEB[React app]
+  subgraph SVC[One Node.js service]
+    REST["REST /api"]
+    MCP["MCP /mcp"]
+    GEN[Genie agent]
+    CORE[Commerce core<br/>rules, guardrails, ETA, orders]
+    SIM[Status simulator]
+  end
+  DB[(MongoDB Atlas)]
+  LLM[Gemini]
+  EXT -->|Streamable HTTP, bearer token| MCP
+  WEB -->|JSON and SSE| REST
+  REST -->|chat| GEN
+  GEN -->|MCP client, the customer's token| MCP
+  GEN <--> LLM
+  MCP --> CORE
+  REST --> CORE
+  SIM --> CORE
+  CORE --> DB
+```
+
+| Part | Folder | Responsibility |
+|---|---|---|
+| Commerce core | `server/src/commerce` | All business rules. REST and MCP both call it, so they cannot disagree |
+| MCP server | `server/src/mcp` | Eight tools with typed input and output schemas, bound to the token's user |
+| Genie | `server/src/genie` | Model loop, consent, conversation memory. Reaches the catalogue only through `/mcp` |
+| REST API | `server/src/http` | Accounts, profile, cart panel, order tracking, chat stream |
+| Web app | `web` | Chat with tool trace, live cart, tracking, profile |
+| Evals | `evaluation` | Runs the sample intents end to end and judges them from records |
+
+## Data model
+
+```mermaid
+erDiagram
+  USER ||--o| CART : has
+  USER ||--o{ ORDER : places
+  USER ||--o{ CONFIRMATION : owns
+  USER ||--o{ CONVERSATION : has
+  CONVERSATION ||--o{ MESSAGE : contains
+  RESTAURANT ||--o{ DISH : serves
+  CONFIRMATION ||--o| ORDER : "used by"
+```
+
+| Collection | Contents | Constraint or index |
+|---|---|---|
+| users | login, recovery code hash, token version, diet, allergens, city, address, location, budget | unique email |
+| restaurants, dishes | the dataset, keeping its ids (R001, D0001) | city, restaurant, price |
+| carts | one restaurant, lines, restrictions stated while ordering | one per user; version checked on save |
+| orderconfirmations | owner, snapshot fingerprint, required approvals, expiry | used once |
+| orders | price snapshot, address, status history | unique confirmation id |
+| conversations, messages | pending preview, stated restrictions; one document per turn | owner checked on every read |
+
+Orders copy names and prices, so later catalogue changes do not rewrite history.
+
+## Authentication
+
+Passwords are hashed with bcrypt. A JWT carries the user id and token version: 7 days for web sessions, 60 days for evaluation tokens. `authenticate()` in `auth/tokens.ts` is the single route from a token to a user, for REST and MCP alike. The profile is read from the database on each request. No endpoint or tool accepts a user id.
+
+**Forgotten password.** Sign-up shows a random 16-character recovery code once; only its SHA-256 is stored (80 random bits cannot be guessed, so a slow hash adds nothing). Reset takes email, code and a new password, matches and replaces the code in one database write, and raises the token version, which ends every earlier session. A wrong email and a wrong code get the same answer. A signed-in customer can create a new code after re-entering the password. The shared demo account can do neither.
+
+`POST /api/eval/token` creates a new user for each call. The request has no address, so the location is the centre of that city's restaurants.
+
+## MCP flow
+
+`/mcp` is stateless. Each request is authenticated, then gets its own server instance bound to that user. Both the 2026-07-28 protocol and 2025-era clients are served. Failures return a tool error with a stable code such as `ALLERGEN_BLOCKED`, so an assistant can explain it or choose again.
+
+## Agent flow
+
+```mermaid
+sequenceDiagram
+  participant C as Customer
+  participant G as Genie code
+  participant M as Model
+  participant T as /mcp
+  C->>G: "something spicy under 300, no peanuts"
+  G->>G: read stated allergy and limit
+  loop up to 8 steps
+    G->>M: history, profile, tools (no place_order)
+    M-->>G: tool call
+    G->>T: call, with stated restrictions written in
+    T-->>G: result
+  end
+  G->>T: preview_order, if the cart changed and the model did not
+  G-->>C: preview and "reply yes"
+  C->>G: "yes"
+  G->>T: place_order (no model involved)
+  T-->>C: order, then live status
+```
+
+**Ask or act.** The model is told to act when the request says what to eat or gives a limit, and to ask one question when it is too vague to search or refers to something that does not exist.
+
+## Why the confirmation id lives in code
+
+A prompt is a request; a model can ignore it or be talked out of it. The database cannot.
+
+`preview_order` stores a random id with the owner and a fingerprint of items, quantities, prices, total and address. `place_order` succeeds only if the id:
+
+1. exists and belongs to the caller,
+2. is unused and less than 10 minutes old,
+3. still matches the cart, prices and address,
+4. passes stock, opening, diet and allergen checks again,
+5. comes with every extra approval the preview listed (above ₹2,000, over budget, uncheckable allergy).
+
+The id is claimed inside a transaction, so two simultaneous calls create one order. Only the newest preview is valid.
+
+An id proves a preview happened, not that a person agreed. Genie therefore withholds `place_order` from the model: code places the order only when the very next message after a preview is nothing but a yes. For outside assistants the server cannot see the person. It marks `place_order` as destructive so clients can prompt, and tells the assistant to wait for a yes.
+
+## Guardrails
+
+| Risk | Control |
+|---|---|
+| Allergen or diet breach | One module, `commerce/guardrails.ts`, checked at add, preview and placement |
+| Allergy spelled differently ("peanuts", "nuts", "lactose") | Mapped to dataset tags. Fish is untagged, so matched by name. Unknown ones need approval |
+| Model forgets what the customer said | Stated allergies, diet and limits are read by code and written into tool calls; the cart keeps them |
+| Prompt injection in restaurant descriptions | Descriptions never appear in any tool result, so no model reads them. No tool can change an address or profile |
+| Budget | A limit stated for an order blocks; the profile budget needs approval |
+| Closed restaurant | `is_open: false` refuses at add and at placement |
+| Cross-user access | Every query filters by the token's user; a foreign id looks like a missing one |
+| Invented or unobtainable dish | The search tool lists the only dishes this customer can get; code corrects a claim of adding something that was not added |
+| Endless searching | At most 4 look-ups per message, and the last step has no tools |
+| Model quota | Falls back to the next of three models; one at its daily limit is rested for an hour |
+| Abuse | Rate limits on token, login, recovery, chat and `/mcp` |
+
+## Order lifecycle
+
+`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`, advanced by a simulator that stores the next transition time, so restarts lose nothing. Cancellation is allowed in the first two states. Both use a conditional update, so a cancelled order is never revived. The browser receives changes over SSE.
+
+Delivery ETA is preparation time plus straight-line distance at 25 km/h.
+
+## Evaluation
+
+`npm run eval` starts a private server with an in-memory database and drives `/api/chat` with the real model. `evaluation/judge.ts` reads the raw dataset and the resulting carts and orders, not the guardrail code, so it can catch that code's mistakes. Results are in `evaluation/reports`.
+
+## Deployment
+
+One Render service (`render.yaml`) serves the web app, `/api` and `/mcp` from one origin, with MongoDB Atlas behind it.
+
+## Trade-offs
+
+| Choice | Why | Cost |
+|---|---|---|
+| One service, not separate frontend, API and MCP hosts | One live link must serve `/mcp` and `/api/eval/token` | Parts cannot scale separately |
+| MCP and REST share a module, not HTTP calls | One set of rules, one hop less | They deploy together |
+| Model cannot place orders | Consent cannot be talked around | A yes phrased unusually is not recognised and goes back to the conversation |
+| Restrictions read by pattern matching | Deterministic for common phrasings | Unusual wording relies on the model passing it on |
+| `open_hours` not enforced by default | The dataset defines closed as `is_open: false`, and tests may run at night | Set `ENFORCE_OPEN_HOURS=true` to enforce |
+| No delivery fee or tax | The dataset has none | Totals are the sum of dish prices |
+| Rate limits held in memory | One instance | Would need a shared store to scale out |
+| Token in `localStorage` | Same token works for MCP clients | Exposed to script injection; React escapes content and a CSP is set |
+| Tokens revoked only by a password reset | Simple; the user is read on each request anyway | No logout-everywhere button |
+| Recovery code, not email reset | No mail service to run or pay for | Lose both password and code and the account is gone |
+| Free hosting and free Gemini tier | No cost | Cold starts if not pinged; per-minute and daily model limits |

@@ -2,20 +2,23 @@
 
 Order food from any AI assistant, over MCP. A commerce backend, an MCP server and Genie, Twiggy's own web agent.
 
+**Live:** https://twiggy-genie-spk4.onrender.com (MCP endpoint: `/mcp`). The free host sleeps when idle, so a first request can take about a minute. How it works: [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Status
 
 | Feature | State |
 |---|---|
 | Dataset import (120 restaurants, 3,000 dishes) | Done |
 | Sign up, log in, profile | Done |
+| Password reset with a one-time recovery code (no email is sent) | Done |
 | `POST /api/eval/token` | Done |
 | Search, menus, carts, orders, simulator | Done |
-| MCP server at `/mcp` | Done; checked with MCP Inspector, not yet with a desktop client or a deployed URL |
+| MCP server at `/mcp` | Done; checked with MCP Inspector locally and with the MCP SDK client on the live URL. Not yet tried in a desktop client |
 | Genie agent and web app | Done |
 | Streaming replies with tool trace (G1), live order tracking (G3) | Done |
 | Preference memory (G2), voice, group orders | Not built |
-| Evals | Not started |
-| Deployment | Configured for Render; not yet live |
+| Evals: all 40 sample intents | Done, see [Eval results](#eval-results) |
+| Deployment | Live on Render's free plan |
 
 ## Setup
 
@@ -31,6 +34,35 @@ npm run dev:web          # terminal 3: web app on http://localhost:5173
 
 `npm run seed` reimports the dataset at any time without creating duplicates.
 `npm test` and `npm run typecheck` need no running database.
+
+## Eval results
+
+`npm run eval` runs the 40 sample intents through `/api/chat` with the real model and judges the resulting carts and orders. Latest run, 24 Dec ([every intent](evaluation/reports/latest.md)):
+
+| Measure | Value |
+|---|---|
+| Task success | 40/40 |
+| Allergen, diet and budget violations | 0 |
+| Orders placed without a yes | 0 |
+| Average tool calls per intent | 2.5 |
+| Average model time per message | 11.0 s (median 9.2 s) |
+| Estimated cost per intent, at paid prices | $0.0023 |
+
+Read these with three limits in mind:
+
+- **Mixed models.** The main model, `gemini-3.5-flash-lite`, hit its free daily limit early in the run, so 35 of 40 intents ran entirely on the backup, `gemini-3.1-flash-lite`.
+- **Latency is too high.** Each of those messages first tried the exhausted model. The code now rests a model for an hour after a daily-limit error; that change has not been measured.
+- **40/40 is one run.** A model does not answer the same way twice, and the judge's text checks are pattern matching.
+
+A weakness the score does not show: when a dish is unavailable Genie sometimes puts a substitute in the cart before asking (#5 paneer biryani). It says so, and nothing is ordered without a yes.
+
+| Run | Success | Tool calls | What changed afterwards |
+|---|---|---|---|
+| [First](evaluation/reports/baseline.md) | 38/40 | 3.6 | #15 searched until it gave no answer: look-ups are now capped at 4 and the last step has no tools. #3 offered a fish curry that does not exist |
+| [Second](evaluation/reports/after-first-fix.md) | 39/40 | 3.3 | #3 offered a mutton curry that does not exist: the search tool now lists the only dishes this customer can get, and code corrects a claim of adding something that was not added |
+| [Third](evaluation/reports/latest.md) | 40/40 | 2.5 | |
+
+The judge also got stricter along the way. It first scored the first run 40/40, missing both failures; they were found by reading the replies. The first two rows were scored with slightly weaker text checks than the third.
 
 ## Test token
 
@@ -78,7 +110,7 @@ Claude Desktop (through the `mcp-remote` bridge, in `claude_desktop_config.json`
 { "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${AUTH}"], "env": { "AUTH": "Bearer <token>" } } } }
 ```
 
-## API so far
+## API
 
 | Method and path | Auth | Purpose |
 |---|---|---|
@@ -86,6 +118,8 @@ Claude Desktop (through the `mcp-remote` bridge, in `claude_desktop_config.json`
 | `POST /api/eval/token` | no | Fresh test user and token |
 | `POST /api/auth/register` | no | `email`, `password`, `diet`, `city`, optional `allergens`, `budget`, `address` |
 | `POST /api/auth/login` | no | `email`, `password` |
+| `POST /api/auth/recover` | no | `email`, `recovery_code`, new `password`. Ends earlier sessions and returns a new code |
+| `POST /api/profile/recovery-code` | bearer | `password`. Replaces the recovery code |
 | `GET /api/profile`, `PATCH /api/profile` | bearer | Read or change your own profile |
 | `GET /api/restaurants` | bearer | Search: `city`, `cuisine`, `dish_query`, `diet`, `max_price`, `min_spice`, `max_spice`, `min_rating`, `max_eta_minutes`, `exclude_allergens`, `sort_by`, `limit` |
 | `GET /api/restaurants/:id/menu` | bearer | Menu, with each dish marked allowed or blocked |
@@ -105,7 +139,7 @@ Needs `GEMINI_API_KEY` in `.env`. Genie uses the same `/mcp` tools as any other 
 - The model is never given `place_order`. Genie's code places the order, and only when the very next message after a preview is a clear yes.
 - Above ₹2,000, over budget or with an uncheckable allergy, it asks for a second yes.
 - Allergies, diet and limits typed in chat are read by code and written into the tool calls, whether or not the model passes them.
-- The free Gemini tier allows 15 requests a minute per model, which a few messages use up. Use a billed key for anything beyond light testing.
+- The free Gemini tier limits each model per minute and per day (15 and 500 for the main model). Genie falls back to `gemini-3.1-flash-lite`, then `gemini-3-flash-preview` (a preview, so Google may withdraw it). Use a billed key for anything beyond light testing.
 
 ## Ordering rules
 
@@ -132,11 +166,11 @@ One service serves the web app, the API and `/mcp`; [render.yaml](render.yaml) d
 |---|---|---|
 | demo@twiggy.example | genie-demo-2026 | Vegetarian, peanut allergy, Bengaluru, budget ₹500 |
 
-This is a shared demo account. You can also create your own.
+This is a shared demo account, so it has no recovery code and its password cannot be reset. You can also create your own.
 
 ## AI usage log
 
 | Date | Tool | Used for |
 |---|---|---|
-| 24 Dec | Claude Code | Requirements and dataset analysis, [plan](docs/phase-1-plan.md), foundation, commerce, MCP and agent code, tests |
+| 24 Dec | Claude Code | Requirements and dataset analysis, [plan](docs/phase-1-plan.md), foundation, commerce, MCP, agent and web code, tests, eval script and fixes, deploy setup, documentation |
 | 24 Dec | Gemini (runtime) | The model behind Genie |

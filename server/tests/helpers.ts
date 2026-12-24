@@ -23,13 +23,13 @@ export const config: Config = {
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 /** A real replica set with the dataset loaded, and the app on top of it. */
-export async function startTestApp(llm?: Llm) {
+export async function startTestApp(llm?: Llm, overrides: Partial<Config> = {}) {
   const db = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
   await mongoose.connect(db.getUri());
   await initModels();
   await importCatalog();
   let url = "";
-  const app = createApp(config, { llm, mcpUrl: () => `${url}/mcp` });
+  const app = createApp({ ...config, ...overrides }, { llm, mcpUrl: () => `${url}/mcp` });
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

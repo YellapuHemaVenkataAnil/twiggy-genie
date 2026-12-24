@@ -8,8 +8,12 @@ export const SESSION_TTL = "7d";
 /** Graders' tokens must outlast the period the app has to stay up (31 Jan). */
 export const EVAL_TTL = "60d";
 
-export function signToken(userId: string, secret: string, expiresIn: typeof SESSION_TTL | typeof EVAL_TTL) {
-  return jwt.sign({}, secret, { algorithm: "HS256", subject: userId, expiresIn });
+export function signToken(
+  user: Pick<UserDoc, "id" | "tokenVersion">,
+  secret: string,
+  expiresIn: typeof SESSION_TTL | typeof EVAL_TTL,
+) {
+  return jwt.sign({ v: user.tokenVersion }, secret, { algorithm: "HS256", subject: user.id as string, expiresIn });
 }
 
 const unauthorized = () => new AppError(401, "UNAUTHORIZED", "Missing or invalid bearer token");
@@ -19,16 +23,16 @@ export async function authenticate(header: string | undefined, secret: string): 
   const token = header?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!token) throw unauthorized();
 
-  let subject: unknown;
+  let payload: jwt.JwtPayload;
   try {
-    subject = (jwt.verify(token, secret, { algorithms: ["HS256"] }) as jwt.JwtPayload).sub;
+    payload = jwt.verify(token, secret, { algorithms: ["HS256"] }) as jwt.JwtPayload;
   } catch {
     throw unauthorized();
   }
-  if (typeof subject !== "string") throw unauthorized();
+  if (typeof payload.sub !== "string") throw unauthorized();
 
-  const user = await User.findById(subject);
-  if (!user) throw unauthorized();
+  const user = await User.findById(payload.sub);
+  if (!user || (payload.v ?? 0) !== user.tokenVersion) throw unauthorized();
   return user;
 }
 

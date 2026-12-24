@@ -15,6 +15,10 @@ import { Conversation, Message } from "./models.js";
 import { systemPrompt } from "./prompt.js";
 
 const MAX_STEPS = 8;
+/** After this many look-ups in one message, the model must use what it has. */
+const MAX_LOOKUPS = 4;
+const CLAIMS_CHOICE = /\bI(?:'ve| have)? (?:added|picked|selected|chosen|chose)\b/i;
+const LOOKUPS = ["search_restaurants", "get_menu"];
 const HISTORY_TURNS = 10;
 const LOCK_MS = 3 * 60_000;
 
@@ -84,8 +88,7 @@ async function answerPreview(state: TurnState, pending: Pending): Promise<Pendin
   if (pending.requires.length > 0 && !pending.askedAgain) {
     say(
       state,
-      `Before I place it: ${pending.warnings.join(". ")}. The total is ₹${pending.total}. ` +
-        "Reply **yes** once more to approve this.",
+      `Before I place it: ${pending.warnings.join(". ")}. Reply **yes** once more to approve this.`,
     );
     return { ...pending, askedAgain: true };
   }
@@ -135,12 +138,20 @@ async function converse(state: TurnState, history: Content[]): Promise<void> {
   });
 
   let cartChanged = false;
+  let lookups = 0;
+  let reminded = false;
+  const added = () => state.toolCalls.some((c) => c.name === "add_to_cart" && c.ok);
   for (let step = 0; step < MAX_STEPS; step++) {
     if (state.reply && !state.reply.endsWith("\n")) say(state, "\n");
+    // The last step offers no tools, so a turn always ends with an answer.
+    const offered =
+      step === MAX_STEPS - 1
+        ? []
+        : declarations.filter((d) => lookups < MAX_LOOKUPS || !LOOKUPS.includes(d.name!));
     const reply = await llm.generate({
       system,
       contents: [...history, ...state.contents],
-      tools: declarations,
+      tools: offered,
       onText: (delta) => say(state, delta),
     });
     state.models.add(reply.model);
@@ -149,13 +160,23 @@ async function converse(state: TurnState, history: Content[]): Promise<void> {
     state.contents.push({ role: "model", parts: reply.parts });
 
     const calls = reply.parts.flatMap((p) => (p.functionCall ? [p.functionCall] : []));
-    if (calls.length === 0) break;
+    if (calls.length === 0) {
+      // A model sometimes says it added a dish without doing so. Give it one step to make that true.
+      if (reminded || added() || !CLAIMS_CHOICE.test(state.reply)) break;
+      reminded = true;
+      state.contents.push({
+        role: "user",
+        parts: [{ text: "[App check] Nothing is in the cart. Call add_to_cart for the dish you named." }],
+      });
+      continue;
+    }
 
     const responses: Part[] = [];
     for (const call of calls) {
       const name = call.name ?? "";
       let outcome: ToolOutcome;
-      if (!declarations.some((d) => d.name === name)) {
+      if (LOOKUPS.includes(name)) lookups++;
+      if (!offered.some((d) => d.name === name)) {
         outcome = { ok: false, data: { error: { code: "NOT_ALLOWED", message: "That tool is not available" } } };
       } else if (name === "cancel_order" && !mentionsCancel(message)) {
         outcome = {
@@ -174,6 +195,10 @@ async function converse(state: TurnState, history: Content[]): Promise<void> {
       responses.push({ functionResponse: { id: call.id, name, response: outcome.data } });
     }
     state.contents.push({ role: "user", parts: responses });
+  }
+
+  if (!added() && CLAIMS_CHOICE.test(state.reply)) {
+    say(state, "\n\nNothing has been added to your cart yet.");
   }
 
   // The customer always sees a preview of a changed cart, whether or not the model asked for one.

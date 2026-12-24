@@ -10,14 +10,18 @@ import {
   createEvalUser,
   evalProfileInput,
   loginInput,
+  passwordCheckInput,
   profileUpdateInput,
   publicProfile,
+  recoverAccount,
+  recoverInput,
   registerInput,
   registerUser,
+  replaceRecoveryCode,
   updateProfile,
   verifyLogin,
 } from "../commerce/users.js";
-import { rulesFrom, type Config } from "../config.js";
+import { geminiModels, rulesFrom, type Config } from "../config.js";
 import { AppError } from "../errors.js";
 import { geminiLlm } from "../genie/llm.js";
 import { mcpRoute } from "../mcp/route.js";
@@ -27,7 +31,7 @@ import { genieRoutes, type GenieDeps } from "./genie-routes.js";
 function genieDefaults(config: Config): GenieDeps {
   const key = config.GEMINI_API_KEY;
   return {
-    llm: key ? geminiLlm(key, [config.GEMINI_MODEL, config.GEMINI_FALLBACK_MODEL]) : undefined,
+    llm: key ? geminiLlm(key, geminiModels(config)) : undefined,
     mcpUrl: () => `http://127.0.0.1:${config.PORT}/mcp`,
   };
 }
@@ -68,7 +72,7 @@ export function createApp(config: Config, genie: GenieDeps = genieDefaults(confi
   app.use(express.json({ limit: "32kb" }));
 
   const auth = requireAuth(config.JWT_SECRET);
-  const session = (userId: string) => signToken(userId, config.JWT_SECRET, SESSION_TTL);
+  const session = (user: Parameters<typeof signToken>[0]) => signToken(user, config.JWT_SECRET, SESSION_TTL);
 
   app.get("/health", (_req, res) => {
     const up = mongoose.connection.readyState === mongoose.ConnectionStates.connected;
@@ -78,19 +82,29 @@ export function createApp(config: Config, genie: GenieDeps = genieDefaults(confi
   // Required contract: the path, request fields and response shape are fixed by the brief.
   app.post("/api/eval/token", perMinute(60), async (req, res) => {
     const user = await createEvalUser(evalProfileInput.parse(req.body));
-    res.json({ token: signToken(user.id as string, config.JWT_SECRET, EVAL_TTL) });
+    res.json({ token: signToken(user, config.JWT_SECRET, EVAL_TTL) });
   });
 
   const credentialLimit = perMinute(10);
 
   app.post("/api/auth/register", credentialLimit, async (req, res) => {
-    const user = await registerUser(registerInput.parse(req.body));
-    res.status(201).json({ token: session(user.id as string), profile: publicProfile(user) });
+    const { user, recoveryCode } = await registerUser(registerInput.parse(req.body));
+    res.status(201).json({ token: session(user), profile: publicProfile(user), recovery_code: recoveryCode });
   });
 
   app.post("/api/auth/login", credentialLimit, async (req, res) => {
     const user = await verifyLogin(loginInput.parse(req.body));
-    res.json({ token: session(user.id as string), profile: publicProfile(user) });
+    res.json({ token: session(user), profile: publicProfile(user) });
+  });
+
+  app.post("/api/auth/recover", credentialLimit, async (req, res) => {
+    const { user, recoveryCode } = await recoverAccount(recoverInput.parse(req.body));
+    res.json({ token: session(user), profile: publicProfile(user), recovery_code: recoveryCode });
+  });
+
+  app.post("/api/profile/recovery-code", credentialLimit, auth, async (req, res) => {
+    const { password } = passwordCheckInput.parse(req.body);
+    res.json({ recovery_code: await replaceRecoveryCode(currentUser(req), password) });
   });
 
   app.get("/api/profile", auth, (req, res) => {
