@@ -9,7 +9,7 @@ Order food from any AI assistant, over MCP. A commerce backend, an MCP server an
 | Dataset import (120 restaurants, 3,000 dishes) | Done |
 | Sign up, log in, profile | Done (API) |
 | `POST /api/eval/token` | Done |
-| Search, menus, carts, orders, simulator | Not started |
+| Search, menus, carts, orders, simulator | Done (API) |
 | MCP server at `/mcp` | Not started |
 | Genie agent and web app | Not started |
 | Evals | Not started |
@@ -53,6 +53,24 @@ Returns `{"token":"..."}`. Each call creates a new user. The token is valid for 
 | `POST /api/auth/register` | no | `email`, `password`, `diet`, `city`, optional `allergens`, `budget`, `address` |
 | `POST /api/auth/login` | no | `email`, `password` |
 | `GET /api/profile`, `PATCH /api/profile` | bearer | Read or change your own profile |
+| `GET /api/restaurants` | bearer | Search: `city`, `cuisine`, `dish_query`, `diet`, `max_price`, `min_spice`, `max_spice`, `min_rating`, `max_eta_minutes`, `exclude_allergens`, `sort_by`, `limit` |
+| `GET /api/restaurants/:id/menu` | bearer | Menu, with each dish marked allowed or blocked |
+| `GET /api/cart`, `DELETE /api/cart` | bearer | View or empty the cart |
+| `PUT /api/cart/items` | bearer | Set a dish's quantity: `dish_id`, `quantity`, optional `diet`, `exclude_allergens`, `max_total`, `replace_cart` |
+| `POST /api/orders/preview` | bearer | Returns a `confirmation_id`, valid 10 minutes |
+| `POST /api/orders` | bearer | Place: `confirmation_id`, plus any flags listed in the preview's `requires` |
+| `GET /api/orders`, `GET /api/orders/:id` | bearer | History and tracking |
+| `POST /api/orders/:id/cancel` | bearer | Cancel while `PLACED` or `ACCEPTED` |
+
+## Ordering rules
+
+- Diet and allergies are checked when a dish is added, at preview and again at placement.
+- Restrictions stated while ordering are kept on the cart and can only add to the profile's.
+- A limit stated for an order (`max_total`) is a hard block. The profile budget only needs extra approval.
+- A confirmation id works once, only for its owner, and only while cart, prices and address are unchanged.
+- Delivery ETA is preparation time plus straight-line distance at 25 km/h.
+- No delivery fee or tax is added: the dataset has none.
+- A cart holds one restaurant. A restaurant with `is_open: false` cannot take orders; `open_hours` are enforced only with `ENFORCE_OPEN_HOURS=true`.
 
 ## Test logins
 
@@ -62,4 +80,4 @@ To be added with the live deployment.
 
 | Date | Tool | Used for |
 |---|---|---|
-| 24 Dec | Claude Code | Requirements and dataset analysis, [plan](docs/phase-1-plan.md), foundation code and tests |
+| 24 Dec | Claude Code | Requirements and dataset analysis, [plan](docs/phase-1-plan.md), foundation and commerce code, tests |

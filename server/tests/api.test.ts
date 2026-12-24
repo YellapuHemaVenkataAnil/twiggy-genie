@@ -1,37 +1,19 @@
 import jwt from "jsonwebtoken";
-import { MongoMemoryReplSet } from "mongodb-memory-server";
 import mongoose from "mongoose";
-import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { importCatalog } from "../src/commerce/import.js";
-import { Dish, Restaurant, User } from "../src/commerce/models.js";
-import type { Config } from "../src/config.js";
-import { createApp } from "../src/http/app.js";
+import { Dish, Restaurant } from "../src/commerce/models.js";
+import { bearer, config, startTestApp } from "./helpers.js";
 
-const config: Config = {
-  NODE_ENV: "test",
-  PORT: 0,
-  MONGODB_URI: "unused",
-  JWT_SECRET: "test-secret-that-is-at-least-32-characters",
-};
-
-let db: MongoMemoryReplSet;
-let api: ReturnType<typeof request>;
+let app: Awaited<ReturnType<typeof startTestApp>>;
+let api: (typeof app)["api"];
 
 beforeAll(async () => {
-  db = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
-  await mongoose.connect(db.getUri());
-  await User.init();
-  await importCatalog();
-  api = request(createApp(config));
+  app = await startTestApp();
+  api = app.api;
 });
 
-afterAll(async () => {
-  await mongoose.disconnect();
-  await db.stop();
-});
-
-const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+afterAll(() => app.stop());
 
 describe("dataset import", () => {
   it("loads every record, and rerunning changes nothing", async () => {

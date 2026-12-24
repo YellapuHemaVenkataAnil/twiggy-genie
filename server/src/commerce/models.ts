@@ -1,4 +1,5 @@
 import { model, Schema, type InferSchemaType } from "mongoose";
+import { ORDER_STATUSES } from "./status.js";
 import { CITIES, DIETS, KNOWN_ALLERGENS } from "./vocabulary.js";
 
 const point = new Schema(
@@ -64,8 +65,109 @@ const dishSchema = new Schema(
 dishSchema.index({ restaurantId: 1 });
 dishSchema.index({ price: 1 });
 
+// Rules the customer stated while ordering. They can only add to the profile's.
+const constraintsSchema = new Schema(
+  {
+    diets: { type: [{ type: String, enum: DIETS }], default: [] },
+    allergens: { type: [String], default: [] },
+    unverified: { type: [String], default: [] },
+    maxTotal: { type: Number },
+  },
+  { _id: false },
+);
+
+const cartSchema = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true, unique: true },
+    restaurantId: { type: String, ref: "Restaurant" },
+    items: {
+      type: [
+        new Schema(
+          {
+            dishId: { type: String, ref: "Dish", required: true },
+            quantity: { type: Number, required: true, min: 1, max: 50 },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    constraints: { type: constraintsSchema, required: true, default: () => ({}) },
+  },
+  // Every save bumps the version, so a concurrent writer is detected.
+  { timestamps: true, optimisticConcurrency: true },
+);
+
+const confirmationSchema = new Schema(
+  {
+    _id: { type: String, required: true },
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    fingerprint: { type: String, required: true },
+    requires: { type: [String], default: [] },
+    expiresAt: { type: Date, required: true },
+    usedAt: { type: Date, default: null },
+  },
+  { timestamps: true },
+);
+// Housekeeping only. Expiry is checked in code, because this cleanup can lag.
+confirmationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 86_400 });
+
+const orderSchema = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    confirmationId: { type: String, required: true, unique: true },
+    restaurantId: { type: String, ref: "Restaurant", required: true },
+    restaurantName: { type: String, required: true },
+    items: {
+      type: [
+        new Schema(
+          {
+            dishId: { type: String, required: true },
+            name: { type: String, required: true },
+            price: { type: Number, required: true },
+            quantity: { type: Number, required: true },
+          },
+          { _id: false },
+        ),
+      ],
+      required: true,
+    },
+    total: { type: Number, required: true },
+    address: { type: String, required: true },
+    etaMinutes: { type: Number, required: true },
+    status: { type: String, enum: ORDER_STATUSES, required: true },
+    history: {
+      type: [
+        new Schema(
+          {
+            status: { type: String, enum: ORDER_STATUSES, required: true },
+            at: { type: Date, required: true },
+          },
+          { _id: false },
+        ),
+      ],
+      required: true,
+    },
+    nextTransitionAt: { type: Date, default: null },
+  },
+  { timestamps: true },
+);
+orderSchema.index({ userId: 1, createdAt: -1 });
+orderSchema.index({ nextTransitionAt: 1 });
+
 export const User = model("User", userSchema);
 export const Restaurant = model("Restaurant", restaurantSchema);
 export const Dish = model("Dish", dishSchema);
 
+export const Cart = model("Cart", cartSchema);
+export const OrderConfirmation = model("OrderConfirmation", confirmationSchema);
+export const Order = model("Order", orderSchema);
+
+/** Creates collections and indexes. Unique indexes must exist before the first write. */
+export async function initModels(): Promise<void> {
+  await Promise.all([User, Restaurant, Dish, Cart, OrderConfirmation, Order].map((m) => m.init()));
+}
+
 export type UserRecord = InferSchemaType<typeof userSchema>;
+export type CartRecord = InferSchemaType<typeof cartSchema>;
+export type OrderRecord = InferSchemaType<typeof orderSchema>;

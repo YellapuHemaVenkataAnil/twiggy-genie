@@ -15,8 +15,9 @@ import {
   updateProfile,
   verifyLogin,
 } from "../commerce/users.js";
-import type { Config } from "../config.js";
+import { rulesFrom, type Config } from "../config.js";
 import { AppError } from "../errors.js";
+import { commerceRoutes } from "./commerce-routes.js";
 
 const perMinute = (limit: number) =>
   rateLimit({
@@ -83,6 +84,8 @@ export function createApp(config: Config) {
     const changes = profileUpdateInput.parse(req.body);
     res.json(publicProfile(await updateProfile(currentUser(req), changes)));
   });
+
+  app.use("/api", commerceRoutes(auth, rulesFrom(config)));
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "No such route" } });
