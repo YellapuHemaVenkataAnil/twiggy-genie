@@ -2,11 +2,7 @@
 import { z } from "zod";
 import { DIETS } from "./vocabulary.js";
 
-// A query string gives "a,b"; JSON gives ["a","b"].
-const excludeAllergens = z.preprocess(
-  (value) => (typeof value === "string" ? value.split(",") : value),
-  z.array(z.string().max(40)).max(20),
-);
+const excludeAllergens = z.array(z.string().max(40)).max(20);
 
 const money = z.coerce.number().positive().max(1_000_000);
 const spice = z.coerce.number().int().min(0).max(5);

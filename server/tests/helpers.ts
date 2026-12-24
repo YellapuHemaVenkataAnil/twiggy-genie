@@ -1,3 +1,5 @@
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import request from "supertest";
@@ -23,9 +25,15 @@ export async function startTestApp() {
   await mongoose.connect(db.getUri());
   await initModels();
   await importCatalog();
+  const app = createApp(config);
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
   return {
-    api: request(createApp(config)),
+    api: request(app),
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     async stop() {
+      server.closeAllConnections();
+      server.close();
       await mongoose.disconnect();
       await db.stop();
     },

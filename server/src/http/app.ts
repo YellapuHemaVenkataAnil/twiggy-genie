@@ -17,6 +17,7 @@ import {
 } from "../commerce/users.js";
 import { rulesFrom, type Config } from "../config.js";
 import { AppError } from "../errors.js";
+import { mcpRoute } from "../mcp/route.js";
 import { commerceRoutes } from "./commerce-routes.js";
 
 const perMinute = (limit: number) =>
@@ -85,7 +86,9 @@ export function createApp(config: Config) {
     res.json(publicProfile(await updateProfile(currentUser(req), changes)));
   });
 
-  app.use("/api", commerceRoutes(auth, rulesFrom(config)));
+  const rules = rulesFrom(config);
+  app.use("/api", commerceRoutes(auth, rules));
+  app.all("/mcp", perMinute(600), mcpRoute(config.JWT_SECRET, rules));
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "No such route" } });

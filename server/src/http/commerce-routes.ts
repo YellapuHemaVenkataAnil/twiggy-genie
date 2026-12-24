@@ -10,7 +10,13 @@ export function commerceRoutes(auth: RequestHandler, rules: Rules): Router {
   const router = Router();
 
   router.get("/restaurants", auth, async (req, res) => {
-    res.json(await searchRestaurants(currentUser(req), rules, searchInput.parse(req.query)));
+    // A query string gives "a,b" where JSON would give ["a","b"].
+    const { exclude_allergens: excluded } = req.query;
+    const query = searchInput.parse({
+      ...req.query,
+      ...(typeof excluded === "string" && { exclude_allergens: excluded.split(",") }),
+    });
+    res.json(await searchRestaurants(currentUser(req), rules, query));
   });
   router.get("/restaurants/:id/menu", auth, async (req, res) => {
     res.json(await getMenu(currentUser(req), rules, String(req.params.id)));

@@ -10,7 +10,7 @@ Order food from any AI assistant, over MCP. A commerce backend, an MCP server an
 | Sign up, log in, profile | Done (API) |
 | `POST /api/eval/token` | Done |
 | Search, menus, carts, orders, simulator | Done (API) |
-| MCP server at `/mcp` | Not started |
+| MCP server at `/mcp` | Done; checked with MCP Inspector, not yet with a desktop client or a deployed URL |
 | Genie agent and web app | Not started |
 | Evals | Not started |
 | Deployment | Not started |
@@ -43,6 +43,37 @@ Returns `{"token":"..."}`. Each call creates a new user. The token is valid for 
 - `city`: Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune.
 - `allergens`: plurals and common names are mapped to dataset tags (`peanuts` → `peanut`, `nuts` → `peanut` and `tree_nut`).
 - `budget` is optional and defaults to 500.
+
+## Connect an MCP client
+
+The endpoint is `/mcp` (Streamable HTTP) with `Authorization: Bearer <token>`. Get a token as above.
+
+Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
+
+MCP Inspector:
+
+```sh
+npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+  --header "Authorization: Bearer $TOKEN" --method tools/list
+```
+
+Cursor (`.cursor/mcp.json`):
+
+```json
+{ "mcpServers": { "twiggy": { "url": "http://localhost:3000/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
+```
+
+Claude Code:
+
+```sh
+claude mcp add --transport http twiggy http://localhost:3000/mcp --header "Authorization: Bearer <token>"
+```
+
+Claude Desktop (through the `mcp-remote` bridge, in `claude_desktop_config.json`):
+
+```json
+{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${AUTH}"], "env": { "AUTH": "Bearer <token>" } } } }
+```
 
 ## API so far
 
@@ -80,4 +111,4 @@ To be added with the live deployment.
 
 | Date | Tool | Used for |
 |---|---|---|
-| 24 Dec | Claude Code | Requirements and dataset analysis, [plan](docs/phase-1-plan.md), foundation and commerce code, tests |
+| 24 Dec | Claude Code | Requirements and dataset analysis, [plan](docs/phase-1-plan.md), foundation, commerce and MCP code, tests |
