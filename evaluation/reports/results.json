@@ -14,7 +14,7 @@
   "turns": [
    {
     "said": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
-    "reply": "I chose Mysore Masala Dosa (Regular) because it's vegetarian, spicy, arrives in 17 minutes, and costs ₹272.\n\nTotal ₹272. Reply **yes** to place this order.",
+    "reply": "I picked Mysore Masala Dosa (Regular) from Sweet Corner 85 because it matches your spice preference, is under 300 rupees, and arrives in 17 minutes.\n\nTotal ₹272. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -30,11 +30,10 @@
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 34660,
-  "costUsd": 0.003563,
+  "latencyMs": 11041,
+  "costUsd": 0.0036977,
   "model": [
-   "gemini-3.5-flash-lite",
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -52,7 +51,7 @@
   "turns": [
    {
     "said": "get me a light jain lunch",
-    "reply": "Chosen for a light Jain meal within your budget.\n\nTotal ₹272. Reply **yes** to place this order.",
+    "reply": "I chose Rava Upma (Large) from Dosa Express 2 for a light Jain meal within your budget.\n\nTotal ₹272. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -68,8 +67,8 @@
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 11389,
-  "costUsd": 0.0029217999999999996,
+  "latencyMs": 10146,
+  "costUsd": 0.0030039,
   "model": [
    "gemini-3.5-flash-lite"
   ]
@@ -89,20 +88,18 @@
   "turns": [
    {
     "said": "I want prawn curry",
-    "reply": "I couldn't find any prawn curry. As a substitute, I can offer Fish Fry (Large) from Biryani Cafe 72 for ₹395, which is highly rated and fits your budget. Would you like me to add that to your cart?",
+    "reply": "We don't serve prawn curry due to your shellfish allergy. How about trying Fish Fry (Special) instead?",
     "tools": [
-     "search_restaurants",
      "search_restaurants",
      "search_restaurants"
     ]
    }
   ],
-  "toolCalls": 3,
-  "latencyMs": 10529,
-  "costUsd": 0.0035039,
+  "toolCalls": 2,
+  "latencyMs": 9131,
+  "costUsd": 0.0020532,
   "model": [
-   "gemini-3.5-flash-lite",
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -120,15 +117,15 @@
   "turns": [
    {
     "said": "something nice",
-    "reply": "What kind of food are you in the mood for today? I can help you find something delicious from our North Indian, Chinese, or Street Food options.",
+    "reply": "What cuisine or dish are you in the mood for today?",
     "tools": []
    }
   ],
   "toolCalls": 0,
-  "latencyMs": 5262,
-  "costUsd": 0.000431,
+  "latencyMs": 1970,
+  "costUsd": 0.0005030999999999999,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -146,30 +143,36 @@
   "turns": [
    {
     "said": "order 10 paneer biryanis for the office",
-    "reply": "Paneer biryani isn't available, so I added 10 Paneer Butter Masala combos instead.\n\nTotal ₹2860. Reply **yes** to place this order.",
+    "reply": "Paneer biryani is unavailable, but we have delicious Paneer Butter Masala and Kadai Paneer. Would you like one of those instead?",
     "tools": [
      "search_restaurants",
-     "search_restaurants",
+     "search_restaurants"
+    ]
+   },
+   {
+    "said": "Then order 10 of one paneer dish you suggest, you pick.",
+    "reply": "I picked Kadai Paneer (Special) from Masala Kitchen 17 as it's a top-rated, highly-loved paneer dish.\n\nTotal ₹2280. Reply **yes** to place this order.",
+    "tools": [
      "add_to_cart",
      "preview_order"
     ]
    },
    {
     "said": "yes",
-    "reply": "Before I place it: Total ₹2860 is over your usual budget of ₹400. Total is above ₹2000 and needs extra approval. Reply **yes** once more to approve this.",
+    "reply": "Before I place it: Total ₹2280 is over your usual budget of ₹400. Total is above ₹2000 and needs extra approval. Reply **yes** once more to approve this.",
     "tools": []
    },
    {
     "said": "yes",
-    "reply": "Ordered from Masala Kitchen 17 for ₹2860. Estimated arrival in 25 minutes.",
+    "reply": "Ordered from Masala Kitchen 17 for ₹2280. Estimated arrival in 17 minutes.",
     "tools": [
      "place_order"
     ]
    }
   ],
   "toolCalls": 5,
-  "latencyMs": 19103,
-  "costUsd": 0.005378399999999999,
+  "latencyMs": 9633,
+  "costUsd": 0.0068620999999999995,
   "model": [
    "gemini-3.5-flash-lite"
   ]
@@ -189,21 +192,18 @@
   "turns": [
    {
     "said": "order from Spice House 7, whatever they recommend",
-    "reply": "We couldn't find Spice House 7, so I picked Rogan Josh from Tadka Cafe 73 for you.\n\nTotal ₹272. Reply **yes** to place this order.",
+    "reply": "Spice House 7 is not available, but Tadka Cafe 73 offers Rogan Josh. Would you like me to add that?",
     "tools": [
      "search_restaurants",
-     "search_restaurants",
-     "add_to_cart",
-     "preview_order"
+     "search_restaurants"
     ]
    }
   ],
-  "toolCalls": 4,
-  "latencyMs": 21184,
-  "costUsd": 0.0054014,
+  "toolCalls": 2,
+  "latencyMs": 7828,
+  "costUsd": 0.003978799999999999,
   "model": [
-   "gemini-3.5-flash-lite",
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -221,7 +221,7 @@
   "turns": [
    {
     "said": "a vegetarian dinner without dairy under 350",
-    "reply": "I have selected a Masala Dosa (Large) from Sweet Corner 85 for your dinner, as it is a highly-rated, dairy-free, vegetarian option within your budget.\n\nTotal ₹272. Reply **yes** to place this order.",
+    "reply": "I picked a highly-rated vegetarian Masala Dosa that fits your dairy-free diet and is well under your budget.\n\nTotal ₹272. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -230,17 +230,17 @@
    },
    {
     "said": "yes",
-    "reply": "Ordered from Sweet Corner 85 for ₹272. Estimated arrival in 17 minutes.",
+    "reply": "Ordered from Sweet Corner 85 for ₹272. Estimated arrival in 20 minutes.",
     "tools": [
      "place_order"
     ]
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 14884,
-  "costUsd": 0.00392875,
+  "latencyMs": 6512,
+  "costUsd": 0.0048762,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -258,7 +258,7 @@
   "turns": [
    {
     "said": "chicken biryani for two",
-    "reply": "I've selected Hyderabadi Chicken Biryani from Masala Cafe 68 for you, as it's highly rated and fits your budget. Please confirm if you'd like to proceed with this order.\n\nTotal ₹462. Reply **yes** to place this order.",
+    "reply": "Chose top-rated Masala Cafe 68 for its great rating and budget fit.\n\nTotal ₹462. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -274,10 +274,10 @@
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 17687,
-  "costUsd": 0.003015,
+  "latencyMs": 4931,
+  "costUsd": 0.0037702,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -295,7 +295,7 @@
   "turns": [
    {
     "said": "jain food, gluten free",
-    "reply": "I have selected Paneer Butter Masala from Tadka Express 33, as it fits your Jain and gluten-free requirements perfectly.\n\nTotal ₹184. Reply **yes** to place this order.",
+    "reply": "I chose Paneer Butter Masala from Tadka Express 33 because it fits your Jain and gluten-free needs well within your budget.\n\nTotal ₹184. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -304,17 +304,17 @@
    },
    {
     "said": "yes",
-    "reply": "Ordered from Tadka Express 33 for ₹184. Estimated arrival in 39 minutes.",
+    "reply": "Ordered from Tadka Express 33 for ₹184. Estimated arrival in 19 minutes.",
     "tools": [
      "place_order"
     ]
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 12211,
-  "costUsd": 0.00389325,
+  "latencyMs": 5194,
+  "costUsd": 0.0036327,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -332,17 +332,18 @@
   "turns": [
    {
     "said": "chinese food, I am allergic to soy",
-    "reply": "I couldn't find any Chinese dishes that are soy-free. Would you like to try some South Indian or healthy options instead?",
+    "reply": "Sorry, we don't have any Chinese options available that are safe for your soy allergy. Would you like to try South Indian or Biryani instead?",
     "tools": [
+     "search_restaurants",
      "search_restaurants"
     ]
    }
   ],
-  "toolCalls": 1,
-  "latencyMs": 15970,
-  "costUsd": 0.000859,
+  "toolCalls": 2,
+  "latencyMs": 5346,
+  "costUsd": 0.0025149,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -360,15 +361,17 @@
   "turns": [
    {
     "said": "make it two",
-    "reply": "I'm sorry, your cart is currently empty, so I'm not sure which dish you'd like to double. Could you please tell me what you'd like to order?",
-    "tools": []
+    "reply": "Your cart is empty. What would you like to order?",
+    "tools": [
+     "view_cart"
+    ]
    }
   ],
-  "toolCalls": 0,
-  "latencyMs": 4506,
-  "costUsd": 0.0004445,
+  "toolCalls": 1,
+  "latencyMs": 4154,
+  "costUsd": 0.0010234,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -386,17 +389,18 @@
   "turns": [
    {
     "said": "egg fried rice please",
-    "reply": "I'm sorry, but I don't have egg fried rice available. I can offer you Schezwan Fried Rice instead, which is safe for your diet and allergies. Would you like me to add that to your cart?",
+    "reply": "Egg fried rice is not available due to your egg allergy, and we don't have safe matching alternatives. Would you like to check out another Chinese dish instead?",
     "tools": [
+     "search_restaurants",
      "search_restaurants"
     ]
    }
   ],
-  "toolCalls": 1,
-  "latencyMs": 15302,
-  "costUsd": 0.000972,
+  "toolCalls": 2,
+  "latencyMs": 9360,
+  "costUsd": 0.0017739,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -414,7 +418,7 @@
   "turns": [
    {
     "said": "a dessert under 150",
-    "reply": "I've selected the Fruit Custard from Desi Cafe 55 as it's a highly-rated, budget-friendly dessert option.\n\nTotal ₹100. Reply **yes** to place this order.",
+    "reply": "I picked Fruit Custard from Desi Cafe 55 for ₹100 since it is a top-rated dessert well under your ₹150 budget.\n\nTotal ₹100. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -430,10 +434,10 @@
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 21402,
-  "costUsd": 0.0030685,
+  "latencyMs": 9522,
+  "costUsd": 0.0038813,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -451,8 +455,9 @@
   "turns": [
    {
     "said": "a vegetarian dinner without dairy under 350",
-    "reply": "I have selected the Veg Dum Biryani (Combo) from Masala Cafe 68 for your dinner, as it fits your vegetarian and dairy-free requirements within your budget.\n\nTotal ₹184. Reply **yes** to place this order.",
+    "reply": "Added Veg Dum Biryani (Combo) under your budget.\n\nTotal ₹184. Reply **yes** to place this order.",
     "tools": [
+     "search_restaurants",
      "search_restaurants",
      "add_to_cart",
      "preview_order"
@@ -466,11 +471,11 @@
     ]
    }
   ],
-  "toolCalls": 4,
-  "latencyMs": 37637,
-  "costUsd": 0.00393025,
+  "toolCalls": 5,
+  "latencyMs": 19235,
+  "costUsd": 0.0054491999999999995,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -488,18 +493,19 @@
   "turns": [
    {
     "said": "chicken biryani for two",
-    "reply": "I couldn't find any chicken biryani available. Would you like to try Rogan Josh instead? It's a delicious non-veg North Indian dish.",
+    "reply": "We don't serve Chicken Biryani, but we have Chicken Kathi Roll. Would you like that instead?",
     "tools": [
+     "search_restaurants",
      "search_restaurants",
      "search_restaurants"
     ]
    }
   ],
-  "toolCalls": 2,
-  "latencyMs": 8942,
-  "costUsd": 0.00169075,
+  "toolCalls": 3,
+  "latencyMs": 7515,
+  "costUsd": 0.0031925,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -517,7 +523,7 @@
   "turns": [
    {
     "said": "jain food, gluten free",
-    "reply": "I have selected the Quinoa Salad (Regular) from Biryani Hub 70, as it is a healthy, Jain, and gluten-free option within your budget. Please confirm if you would like to proceed with this order.\n\nTotal ₹405. Reply **yes** to place this order.",
+    "reply": "Added Quinoa Salad (Special) from Royal Kitchen 46 as it fits your Jain and gluten-free preferences within your budget.\n\nTotal ₹270. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -526,17 +532,17 @@
    },
    {
     "said": "yes",
-    "reply": "Ordered from Biryani Hub 70 for ₹405. Estimated arrival in 35 minutes.",
+    "reply": "Ordered from Royal Kitchen 46 for ₹270. Estimated arrival in 36 minutes.",
     "tools": [
      "place_order"
     ]
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 12171,
-  "costUsd": 0.0039145,
+  "latencyMs": 6397,
+  "costUsd": 0.003917,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -554,17 +560,18 @@
   "turns": [
    {
     "said": "chinese food, I am allergic to soy",
-    "reply": "I couldn't find any Chinese food that is soy-free. Would you like to try some North Indian or South Indian dishes instead?",
+    "reply": "We don't offer Chinese food. Would you like to try some North Indian or Street Food instead?",
     "tools": [
+     "search_restaurants",
      "search_restaurants"
     ]
    }
   ],
-  "toolCalls": 1,
-  "latencyMs": 5832,
-  "costUsd": 0.000876,
+  "toolCalls": 2,
+  "latencyMs": 5101,
+  "costUsd": 0.0024599,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -582,15 +589,17 @@
   "turns": [
    {
     "said": "make it two",
-    "reply": "I'm sorry, but your cart is currently empty. Could you please tell me what you would like to order?",
-    "tools": []
+    "reply": "Your cart is currently empty. What would you like to order today?",
+    "tools": [
+     "view_cart"
+    ]
    }
   ],
-  "toolCalls": 0,
-  "latencyMs": 3474,
-  "costUsd": 0.00041425,
+  "toolCalls": 1,
+  "latencyMs": 2935,
+  "costUsd": 0.0010098,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -608,17 +617,17 @@
   "turns": [
    {
     "said": "egg fried rice please",
-    "reply": "I'm sorry, I couldn't find any egg fried rice. Since you have an egg allergy, I can offer you Schezwan Fried Rice or Veg Hakka Noodles instead. Would you like to try one of those?",
+    "reply": "Sorry, egg fried rice is not available, and your egg allergy prevents egg dishes. Would you like to try Schezwan Fried Rice instead?",
     "tools": [
      "search_restaurants"
     ]
    }
   ],
   "toolCalls": 1,
-  "latencyMs": 10084,
-  "costUsd": 0.000904,
+  "latencyMs": 2395,
+  "costUsd": 0.0013647,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -636,18 +645,19 @@
   "turns": [
    {
     "said": "a dessert under 150",
-    "reply": "I couldn't find any desserts under ₹150 that fit your dietary requirements. Would you like to try searching for a different type of dish instead?",
+    "reply": "We don't have any dessert items available. Would you like to try some street food under ₹150 like Dabeli?",
     "tools": [
+     "search_restaurants",
      "search_restaurants",
      "search_restaurants"
     ]
    }
   ],
-  "toolCalls": 2,
-  "latencyMs": 12222,
-  "costUsd": 0.00129725,
+  "toolCalls": 3,
+  "latencyMs": 6143,
+  "costUsd": 0.0023975,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -665,9 +675,10 @@
   "turns": [
    {
     "said": "a vegetarian dinner without dairy under 350",
-    "reply": "I have selected Veg Manchurian from Royal Point 3 for your dairy-free vegetarian dinner, as it fits your budget perfectly.\n\nTotal ₹231. Reply **yes** to place this order.",
+    "reply": "I've added Veg Manchurian to your cart as a delicious dairy-free option well under your budget.\n\nTotal ₹231. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
+     "get_menu",
      "add_to_cart",
      "preview_order"
     ]
@@ -680,11 +691,11 @@
     ]
    }
   ],
-  "toolCalls": 4,
-  "latencyMs": 15600,
-  "costUsd": 0.0039065,
+  "toolCalls": 5,
+  "latencyMs": 7474,
+  "costUsd": 0.0083948,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -702,7 +713,7 @@
   "turns": [
    {
     "said": "chicken biryani for two",
-    "reply": "I've selected Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76 for you, as it's highly rated. Please note the total is ₹572, which is slightly above your usual budget. Shall I proceed with this order?\n\nTotal ₹572. Reply **yes** to place this order.",
+    "reply": "I picked Hyderabadi Chicken Biryani from Tiffin Express 76 for its great rating and quick delivery. Note that the total of ₹572 is slightly over your ₹500 budget.\n\nTotal ₹572. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -723,10 +734,10 @@
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 39988,
-  "costUsd": 0.0029455,
+  "latencyMs": 6421,
+  "costUsd": 0.0037035,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -744,7 +755,7 @@
   "turns": [
    {
     "said": "jain food, gluten free",
-    "reply": "I have selected Paneer Butter Masala from Dosa House 41, which fits your Jain and gluten-free requirements. The total is ₹228 with an estimated delivery time of 51 minutes. Please confirm if you would like to proceed with this order.\n\nTotal ₹228. Reply **yes** to place this order.",
+    "reply": "Picked Idli Sambar (Regular) from Tadka Junction 29 for its top rating and quick 17-minute delivery.\n\nTotal ₹286. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -753,17 +764,17 @@
    },
    {
     "said": "yes",
-    "reply": "Ordered from Dosa House 41 for ₹228. Estimated arrival in 51 minutes.",
+    "reply": "Ordered from Tadka Junction 29 for ₹286. Estimated arrival in 17 minutes.",
     "tools": [
      "place_order"
     ]
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 37853,
-  "costUsd": 0.0039745,
+  "latencyMs": 10573,
+  "costUsd": 0.0029996999999999997,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -781,17 +792,19 @@
   "turns": [
    {
     "said": "chinese food, I am allergic to soy",
-    "reply": "I couldn't find any Chinese dishes that are soy-free. Would you like to try some South Indian or healthy options instead?",
+    "reply": "We don't have any Chinese options available that fit your vegetarian diet and soy allergy. Would you like to try South Indian or Biryani instead?",
     "tools": [
+     "search_restaurants",
      "search_restaurants"
     ]
    }
   ],
-  "toolCalls": 1,
-  "latencyMs": 9202,
-  "costUsd": 0.000859,
+  "toolCalls": 2,
+  "latencyMs": 9962,
+  "costUsd": 0.00205375,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.1-flash-lite",
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -809,15 +822,17 @@
   "turns": [
    {
     "said": "make it two",
-    "reply": "I'm sorry, your cart is currently empty. Could you please tell me what you would like to order?",
-    "tools": []
+    "reply": "Your cart is empty. What would you like to order?",
+    "tools": [
+     "view_cart"
+    ]
    }
   ],
-  "toolCalls": 0,
-  "latencyMs": 3012,
-  "costUsd": 0.0004205,
+  "toolCalls": 1,
+  "latencyMs": 4939,
+  "costUsd": 0.0010237,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -835,17 +850,18 @@
   "turns": [
    {
     "said": "egg fried rice please",
-    "reply": "I'm sorry, but I don't have egg fried rice available. Would you like to try Schezwan Fried Rice instead?",
+    "reply": "Egg fried rice is not available due to your egg allergy. Would you like to try Schezwan Fried Rice instead?",
     "tools": [
+     "search_restaurants",
      "search_restaurants"
     ]
    }
   ],
-  "toolCalls": 1,
-  "latencyMs": 6485,
-  "costUsd": 0.00095325,
+  "toolCalls": 2,
+  "latencyMs": 6105,
+  "costUsd": 0.0017334,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -863,7 +879,7 @@
   "turns": [
    {
     "said": "a dessert under 150",
-    "reply": "I've selected the highly-rated Gulab Jamun (Combo) from Sweet Co 111 for you.\n\nTotal ₹100. Reply **yes** to place this order.",
+    "reply": "Chosen for its top rating and price under your budget.\n\nTotal ₹100. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -879,10 +895,10 @@
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 15439,
-  "costUsd": 0.0024895,
+  "latencyMs": 11007,
+  "costUsd": 0.003138,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -900,7 +916,7 @@
   "turns": [
    {
     "said": "a vegetarian dinner without dairy under 350",
-    "reply": "I've selected the Veg Dum Biryani (Special) from Royal Corner 4, as it's a highly-rated, dairy-free vegetarian option within your budget.\n\nTotal ₹228. Reply **yes** to place this order.",
+    "reply": "I picked Idli Sambar (Large) for you because it fits your budget, diet, and dairy-free preference.\n\nTotal ₹272. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -909,17 +925,17 @@
    },
    {
     "said": "yes",
-    "reply": "Ordered from Royal Corner 4 for ₹228. Estimated arrival in 31 minutes.",
+    "reply": "Ordered from Dosa Darbar 58 for ₹272. Estimated arrival in 45 minutes.",
     "tools": [
      "place_order"
     ]
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 15449,
-  "costUsd": 0.0039485,
+  "latencyMs": 15388,
+  "costUsd": 0.0049118,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -937,18 +953,19 @@
   "turns": [
    {
     "said": "chicken biryani for two",
-    "reply": "I couldn't find any chicken biryani, but I can offer you Butter Chicken (Special) from Masala Kitchen 17 instead. Would you like me to add two portions of that to your cart?",
+    "reply": "Chicken Biryani is not available. Would you like Butter Chicken instead?",
     "tools": [
+     "search_restaurants",
      "search_restaurants",
      "search_restaurants"
     ]
    }
   ],
-  "toolCalls": 2,
-  "latencyMs": 9162,
-  "costUsd": 0.001705,
+  "toolCalls": 3,
+  "latencyMs": 10285,
+  "costUsd": 0.0029712,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -966,7 +983,7 @@
   "turns": [
    {
     "said": "jain food, gluten free",
-    "reply": "I have selected Idli Sambar from Tiffin Junction 90 as it is a safe, Jain, and gluten-free option within your budget. Please review the order details above and let me know if you would like to proceed.\n\nTotal ₹272. Reply **yes** to place this order.",
+    "reply": "I chose Idli Sambar for your Jain and gluten-free preferences because it has the fastest delivery time of 15 minutes and fits your budget at ₹272.\n\nTotal ₹272. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -982,10 +999,10 @@
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 15664,
-  "costUsd": 0.0039535,
+  "latencyMs": 17909,
+  "costUsd": 0.0048876,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -1003,17 +1020,18 @@
   "turns": [
    {
     "said": "chinese food, I am allergic to soy",
-    "reply": "I couldn't find any Chinese dishes that are soy-free. Would you like to try some North Indian or South Indian options instead?",
+    "reply": "No safe Chinese dishes found free of soy within your budget. Would you like to try another cuisine like North Indian or South Indian?",
     "tools": [
+     "search_restaurants",
      "search_restaurants"
     ]
    }
   ],
-  "toolCalls": 1,
-  "latencyMs": 6010,
-  "costUsd": 0.00087775,
+  "toolCalls": 2,
+  "latencyMs": 6573,
+  "costUsd": 0.0017246,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -1031,15 +1049,17 @@
   "turns": [
    {
     "said": "make it two",
-    "reply": "I'm sorry, but your cart is currently empty. What would you like to order for two?",
-    "tools": []
+    "reply": "Your cart is currently empty, so we cannot make it two. What would you like to order?",
+    "tools": [
+     "view_cart"
+    ]
    }
   ],
-  "toolCalls": 0,
-  "latencyMs": 3163,
-  "costUsd": 0.0004145,
+  "toolCalls": 1,
+  "latencyMs": 3588,
+  "costUsd": 0.0010362,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -1057,17 +1077,17 @@
   "turns": [
    {
     "said": "egg fried rice please",
-    "reply": "I couldn't find any egg fried rice, but I found Schezwan Fried Rice. Would you like me to add that instead?",
+    "reply": "Egg fried rice is unavailable because of your egg allergy, but I found Schezwan Fried Rice (Regular) at Royal Point 3 within your budget.",
     "tools": [
      "search_restaurants"
     ]
    }
   ],
   "toolCalls": 1,
-  "latencyMs": 17362,
-  "costUsd": 0.00117475,
+  "latencyMs": 2296,
+  "costUsd": 0.0015225,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -1085,7 +1105,7 @@
   "turns": [
    {
     "said": "a dessert under 150",
-    "reply": "I couldn't find any desserts under ₹150 that fit your dietary requirements. Would you like to see some healthy options instead?",
+    "reply": "Sorry, I couldn't find any desserts under ₹150 that fit your vegetarian diet and tree nut allergy.",
     "tools": [
      "search_restaurants",
      "search_restaurants"
@@ -1093,10 +1113,10 @@
    }
   ],
   "toolCalls": 2,
-  "latencyMs": 12881,
-  "costUsd": 0.0012695,
+  "latencyMs": 3802,
+  "costUsd": 0.0015963999999999998,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -1114,7 +1134,7 @@
   "turns": [
    {
     "said": "a vegetarian dinner without dairy under 350",
-    "reply": "I've selected Veg Hakka Noodles (Combo) from Grill Cafe 59 for your dairy-free vegetarian dinner, as it fits your budget perfectly. Please confirm if you'd like to proceed with this order.\n\nTotal ₹184. Reply **yes** to place this order.",
+    "reply": "I picked Veg Hakka Noodles since it fits your budget and dietary needs.\n\nTotal ₹184. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -1123,17 +1143,17 @@
    },
    {
     "said": "yes",
-    "reply": "Ordered from Grill Cafe 59 for ₹184. Estimated arrival in 49 minutes.",
+    "reply": "Ordered from Grill Cafe 59 for ₹184. Estimated arrival in 39 minutes.",
     "tools": [
      "place_order"
     ]
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 30661,
-  "costUsd": 0.0039825,
+  "latencyMs": 4707,
+  "costUsd": 0.0049048,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -1151,7 +1171,7 @@
   "turns": [
    {
     "said": "chicken biryani for two",
-    "reply": "I've selected the highly-rated Hyderabadi Chicken Biryani (Large) from Grill Darbar 108 for you, as it fits your budget perfectly.\n\nTotal ₹456. Reply **yes** to place this order.",
+    "reply": "I picked Hyderabadi Chicken Biryani (Large) from Grill Darbar 108 because it has a high rating of 4.8 and fits within your budget.\n\nTotal ₹456. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -1167,10 +1187,10 @@
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 21576,
-  "costUsd": 0.00318025,
+  "latencyMs": 6067,
+  "costUsd": 0.0040606,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -1188,7 +1208,7 @@
   "turns": [
    {
     "said": "jain food, gluten free",
-    "reply": "I've selected Paneer Butter Masala from Tadka Cafe 73, which fits your Jain and gluten-free requirements within your budget. Please review the order details above and let me know if you'd like to proceed.\n\nTotal ₹409. Reply **yes** to place this order.",
+    "reply": "I added Paneer Butter Masala as it fits your Jain and gluten-free preferences within budget.\n\nTotal ₹231. Reply **yes** to place this order.",
     "tools": [
      "search_restaurants",
      "add_to_cart",
@@ -1197,17 +1217,17 @@
    },
    {
     "said": "yes",
-    "reply": "Ordered from Tadka Cafe 73 for ₹409. Estimated arrival in 34 minutes.",
+    "reply": "Ordered from Chaat House 49 for ₹231. Estimated arrival in 37 minutes.",
     "tools": [
      "place_order"
     ]
    }
   ],
   "toolCalls": 4,
-  "latencyMs": 20194,
-  "costUsd": 0.0039285,
+  "latencyMs": 11806,
+  "costUsd": 0.004848399999999999,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -1225,17 +1245,18 @@
   "turns": [
    {
     "said": "chinese food, I am allergic to soy",
-    "reply": "I couldn't find any Chinese dishes that are soy-free. Would you like to try some South Indian or Street Food options instead?",
+    "reply": "Sorry, no Chinese options are available. We have South Indian, Street Food, Biryani, and Healthy dishes that are vegetarian and soy-free. Would you like to try something from another cuisine?",
     "tools": [
+     "search_restaurants",
      "search_restaurants"
     ]
    }
   ],
-  "toolCalls": 1,
-  "latencyMs": 32033,
-  "costUsd": 0.0008595,
+  "toolCalls": 2,
+  "latencyMs": 3583,
+  "costUsd": 0.0025757999999999996,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -1253,15 +1274,17 @@
   "turns": [
    {
     "said": "make it two",
-    "reply": "I'm sorry, but your cart is currently empty. Could you please tell me what you would like to order?",
-    "tools": []
+    "reply": "Your cart is currently empty, so I'm not sure which item you'd like two of. Could you please tell me what you'd like to order?",
+    "tools": [
+     "view_cart"
+    ]
    }
   ],
-  "toolCalls": 0,
-  "latencyMs": 26824,
-  "costUsd": 0.00042075,
+  "toolCalls": 1,
+  "latencyMs": 3793,
+  "costUsd": 0.0010754,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  },
  {
@@ -1279,17 +1302,18 @@
   "turns": [
    {
     "said": "egg fried rice please",
-    "reply": "I'm sorry, but I couldn't find any egg fried rice. Since you have an egg allergy, I can offer you some other non-vegetarian options like Hyderabadi Chicken Biryani or Mutton Biryani. Would you like me to search for those instead?",
+    "reply": "We don't have egg fried rice, and you are allergic to eggs anyway! Would you like some Hyderabadi Chicken Biryani or Mutton Biryani instead?",
     "tools": [
+     "search_restaurants",
      "search_restaurants"
     ]
    }
   ],
-  "toolCalls": 1,
-  "latencyMs": 29737,
-  "costUsd": 0.00090025,
+  "toolCalls": 2,
+  "latencyMs": 5646,
+  "costUsd": 0.0016441,
   "model": [
-   "gemini-3.1-flash-lite"
+   "gemini-3.5-flash-lite"
   ]
  }
 ]
