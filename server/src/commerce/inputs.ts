@@ -9,7 +9,13 @@ const spice = z.coerce.number().int().min(0).max(5);
 
 export const searchShape = {
   city: z.string().max(40).optional().describe("Defaults to the user's city"),
-  cuisine: z.string().max(40).optional(),
+  cuisine: z
+    .string()
+    .max(40)
+    .optional()
+    .describe(
+      "One of: Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian, Street Food. For sweets use Desserts",
+    ),
   dish_query: z.string().max(80).optional().describe("Words that must appear in the dish name"),
   diet: z.enum(DIETS).optional().describe("Can only be stricter than the profile"),
   max_price: money.optional().describe("Highest price of one dish, in rupees"),

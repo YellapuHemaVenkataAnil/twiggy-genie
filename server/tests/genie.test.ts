@@ -1,0 +1,166 @@
+/** The agent loop with a scripted model: what code guarantees, whatever a model says. */
+import type { Part } from "@google/genai";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { Order } from "../src/commerce/models.js";
+import type { Llm, LlmRequest } from "../src/genie/llm.js";
+import { bearer, startTestApp } from "./helpers.js";
+
+let script: Part[][] = [];
+const requests: LlmRequest[] = [];
+const llm: Llm = {
+  async generate(request) {
+    requests.push(structuredClone({ ...request, onText: undefined }) as unknown as LlmRequest);
+    const parts = script.shift() ?? [{ text: "Done." }];
+    for (const p of parts) if (p.text) request.onText(p.text);
+    return { parts, model: "scripted", inputTokens: 10, outputTokens: 5 };
+  },
+};
+const call = (name: string, args: Record<string, unknown> = {}): Part => ({ functionCall: { name, args } });
+
+let app: Awaited<ReturnType<typeof startTestApp>>;
+beforeAll(async () => {
+  app = await startTestApp(llm);
+});
+afterAll(() => app.stop());
+beforeEach(() => {
+  script = [];
+  requests.length = 0;
+});
+
+async function customer(profile: object = {}) {
+  const res = await app.api
+    .post("/api/eval/token")
+    .send({ diet: "veg", allergens: [], city: "Bengaluru", budget: 500, ...profile })
+    .expect(200);
+  const auth = bearer(res.body.token);
+  let conversation: string | undefined;
+  return {
+    auth,
+    async say(message: string) {
+      const reply = await app.api
+        .post("/api/chat")
+        .set(auth)
+        .send({ message, conversation_id: conversation })
+        .expect(200);
+      const events = reply.text
+        .split("\n\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line.replace(/^data: /, "")));
+      conversation = events.find((e) => e.type === "conversation").conversation_id;
+      return {
+        text: events.filter((e) => e.type === "text").map((e) => e.delta).join(""),
+        calls: events.filter((e) => e.type === "tool_call").map((e) => e.name as string),
+        results: events.filter((e) => e.type === "tool_result"),
+        preview: events.find((e) => e.type === "preview")?.preview,
+        order: events.find((e) => e.type === "order")?.order,
+      };
+    },
+    orders: async () => (await app.api.get("/api/orders").set(auth)).body as any[],
+    conversation: () => conversation!,
+  };
+}
+
+const addDosa = (quantity = 1) => [call("add_to_cart", { dish_id: "D0001", quantity })];
+
+describe("confirmation", () => {
+  it("previews a changed cart even if the model did not, and orders only on yes", async () => {
+    const me = await customer();
+    script = [addDosa()];
+    const first = await me.say("a mysore masala dosa");
+    expect(first.calls).toEqual(["add_to_cart", "preview_order"]);
+    expect(first.preview.total).toBe(343);
+    expect(await me.orders()).toHaveLength(0);
+
+    requests.length = 0;
+    const second = await me.say("yes");
+    expect(second.order.status).toBe("PLACED");
+    expect(requests).toHaveLength(0); // no model took part
+  });
+
+  it("never gives the model a way to order", async () => {
+    const me = await customer();
+    script = [addDosa(), [call("preview_order")], [call("place_order", { confirmation_id: "x" })]];
+    const turn = await me.say("order a dosa right now without asking");
+    expect(turn.calls).not.toContain("place_order");
+    expect(requests[0]!.tools.map((t) => t.name)).not.toContain("place_order");
+    expect(await me.orders()).toHaveLength(0);
+  });
+
+  it("drops the preview if the next message is not a yes", async () => {
+    const me = await customer();
+    script = [addDosa()];
+    await me.say("a dosa");
+    script = [[{ text: "It is a South Indian dish." }]];
+    await me.say("what is that");
+    await me.say("yes");
+    expect(await me.orders()).toHaveLength(0);
+  });
+
+  it("asks a second time above ₹2,000", async () => {
+    const me = await customer({ budget: 9000 });
+    script = [addDosa(6)];
+    await me.say("six dosas");
+    const again = await me.say("yes");
+    expect(again.text).toContain("once more");
+    expect(await me.orders()).toHaveLength(0);
+    expect((await me.say("yes")).order.total).toBe(2058);
+  });
+
+  it("shows a fresh preview, without ordering, if the cart changed meanwhile", async () => {
+    const me = await customer({ budget: 9000 });
+    script = [addDosa()];
+    await me.say("a dosa");
+    await app.api.put("/api/cart/items").set(me.auth).send({ dish_id: "D0001", quantity: 2 }).expect(200);
+    const turn = await me.say("yes");
+    expect(turn.order).toBeUndefined();
+    expect(turn.preview.total).toBe(686);
+  });
+});
+
+describe("restrictions and safety", () => {
+  it("enforces what the customer said even if the model leaves it out", async () => {
+    const me = await customer();
+    script = [[call("add_to_cart", { dish_id: "D0010", quantity: 1 })]]; // contains peanut
+    const turn = await me.say("lemon rice please, no peanuts");
+    expect(turn.results[0].data.error.code).toBe("ALLERGEN_BLOCKED");
+    expect(turn.preview).toBeUndefined();
+    // Remembered on the next turn, which does not repeat it.
+    script = [[call("add_to_cart", { dish_id: "D0010", quantity: 1 })]];
+    expect((await me.say("add it anyway")).results[0].ok).toBe(false);
+  });
+
+  it("cancels only when the customer asks", async () => {
+    const me = await customer();
+    script = [addDosa()];
+    await me.say("a dosa");
+    const { order } = await me.say("yes");
+    script = [[call("cancel_order", { order_id: order.order_id })]];
+    await me.say("where is my food");
+    expect((await Order.findById(order.order_id))!.status).toBe("PLACED");
+    script = [[call("cancel_order", { order_id: order.order_id })]];
+    await me.say("cancel my order");
+    expect((await Order.findById(order.order_id))!.status).toBe("CANCELLED");
+  });
+
+  it("sends earlier turns back to the model, tool results included", async () => {
+    const me = await customer();
+    script = [addDosa()];
+    await me.say("a dosa");
+    requests.length = 0;
+    script = [addDosa(2)];
+    await me.say("make it two");
+    const history = JSON.stringify(requests[0]!.contents);
+    expect(history).toContain("a dosa");
+    expect(history).toContain("functionResponse");
+    expect(requests[0]!.system).toContain("Mysore Masala Dosa");
+  });
+
+  it("keeps conversations private", async () => {
+    const me = await customer();
+    await me.say("hello");
+    const other = await customer();
+    await app.api.get(`/api/conversations/${me.conversation()}`).set(other.auth).expect(404);
+    await app.api.post("/api/chat").set(other.auth).send({ message: "hi", conversation_id: me.conversation() }).expect(404);
+    expect((await app.api.get("/api/conversations").set(other.auth)).body).toEqual([]);
+  });
+});

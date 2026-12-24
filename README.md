@@ -11,7 +11,7 @@ Order food from any AI assistant, over MCP. A commerce backend, an MCP server an
 | `POST /api/eval/token` | Done |
 | Search, menus, carts, orders, simulator | Done (API) |
 | MCP server at `/mcp` | Done; checked with MCP Inspector, not yet with a desktop client or a deployed URL |
-| Genie agent and web app | Not started |
+| Genie agent (`/api/chat`) | Done; web app not started |
 | Evals | Not started |
 | Deployment | Not started |
 
@@ -92,6 +92,17 @@ Claude Desktop (through the `mcp-remote` bridge, in `claude_desktop_config.json`
 | `POST /api/orders` | bearer | Place: `confirmation_id`, plus any flags listed in the preview's `requires` |
 | `GET /api/orders`, `GET /api/orders/:id` | bearer | History and tracking |
 | `POST /api/orders/:id/cancel` | bearer | Cancel while `PLACED` or `ACCEPTED` |
+| `POST /api/chat` | bearer | Talk to Genie: `message`, optional `conversation_id`. Replies as Server-Sent Events |
+| `GET /api/conversations`, `GET /api/conversations/:id` | bearer | Chat history |
+
+## Genie
+
+Needs `GEMINI_API_KEY` in `.env`. Genie uses the same `/mcp` tools as any other assistant, with the customer's token.
+
+- The model is never given `place_order`. Genie's code places the order, and only when the very next message after a preview is a clear yes.
+- Above ₹2,000, over budget or with an uncheckable allergy, it asks for a second yes.
+- Allergies, diet and limits typed in chat are read by code and written into the tool calls, whether or not the model passes them.
+- The free Gemini tier allows 15 requests a minute per model, which a few messages use up. Use a billed key for anything beyond light testing.
 
 ## Ordering rules
 
@@ -111,4 +122,5 @@ To be added with the live deployment.
 
 | Date | Tool | Used for |
 |---|---|---|
-| 24 Dec | Claude Code | Requirements and dataset analysis, [plan](docs/phase-1-plan.md), foundation, commerce and MCP code, tests |
+| 24 Dec | Claude Code | Requirements and dataset analysis, [plan](docs/phase-1-plan.md), foundation, commerce, MCP and agent code, tests |
+| 24 Dec | Gemini (runtime) | The model behind Genie |

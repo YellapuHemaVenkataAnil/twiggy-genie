@@ -1,0 +1,286 @@
+import type { Content, FunctionDeclaration, Part } from "@google/genai";
+import type { UserDoc } from "../commerce/users.js";
+import { AppError } from "../errors.js";
+import {
+  enforceStated,
+  isApproval,
+  mentionsCancel,
+  mergeStated,
+  readStated,
+  type Stated,
+} from "./consent.js";
+import type { Llm } from "./llm.js";
+import { openTools, type ToolOutcome, type Tools } from "./mcp-client.js";
+import { Conversation, Message } from "./models.js";
+import { systemPrompt } from "./prompt.js";
+
+const MAX_STEPS = 8;
+const HISTORY_TURNS = 10;
+const LOCK_MS = 3 * 60_000;
+
+/** A preview the customer has seen and not yet answered. */
+interface Pending {
+  confirmationId: string;
+  total: number;
+  requires: string[];
+  warnings: string[];
+  askedAgain: boolean;
+}
+
+export type TurnEvent =
+  | { type: "conversation"; conversation_id: string }
+  | { type: "text"; delta: string }
+  | { type: "tool_call"; id: string; name: string; args: unknown }
+  | { type: "tool_result"; id: string; name: string; ok: boolean; data: unknown }
+  | { type: "preview"; preview: unknown }
+  | { type: "order"; order: unknown };
+
+export interface TurnInput {
+  user: UserDoc;
+  token: string;
+  mcpUrl: string;
+  llm: Llm;
+  message: string;
+  conversationId?: string;
+  emit: (event: TurnEvent) => void;
+}
+
+interface TurnState {
+  input: TurnInput;
+  tools: Tools;
+  stated: Stated;
+  reply: string;
+  toolCalls: { name: string; args: unknown; ok: boolean; data: unknown }[];
+  preview: Record<string, any> | null;
+  contents: Content[];
+  models: Set<string>;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+function say(state: TurnState, text: string) {
+  state.reply += text;
+  state.input.emit({ type: "text", delta: text });
+}
+
+/** Every tool call of a turn goes through here, so all of them are visible and recorded. */
+async function useTool(state: TurnState, name: string, args: Record<string, unknown>): Promise<ToolOutcome> {
+  const id = `call-${state.toolCalls.length + 1}`;
+  state.input.emit({ type: "tool_call", id, name, args });
+  const outcome = await state.tools.call(name, args);
+  state.toolCalls.push({ name, args, ...outcome });
+  state.input.emit({ type: "tool_result", id, name, ...outcome });
+  return outcome;
+}
+
+async function makePreview(state: TurnState): Promise<ToolOutcome> {
+  const outcome = await useTool(state, "preview_order", {});
+  if (outcome.ok) state.preview = outcome.data;
+  return outcome;
+}
+
+/** The customer's answer to a preview. No model is involved, so none can be talked into ordering. */
+async function answerPreview(state: TurnState, pending: Pending): Promise<Pending | null> {
+  if (pending.requires.length > 0 && !pending.askedAgain) {
+    say(
+      state,
+      `Before I place it: ${pending.warnings.join(". ")}. The total is ₹${pending.total}. ` +
+        "Reply **yes** once more to approve this.",
+    );
+    return { ...pending, askedAgain: true };
+  }
+
+  const outcome = await useTool(state, "place_order", {
+    confirmation_id: pending.confirmationId,
+    ...Object.fromEntries(pending.requires.map((flag) => [flag, true])),
+  });
+  if (outcome.ok) {
+    const order = outcome.data;
+    say(
+      state,
+      `Ordered from ${order.restaurant_name} for ₹${order.total}. Estimated arrival in ${order.eta_minutes} minutes.`,
+    );
+    state.input.emit({ type: "order", order });
+    // The next order starts without this one's spending limit.
+    state.stated = { ...state.stated, maxTotal: undefined };
+    return null;
+  }
+
+  const { code, message } = outcome.data.error;
+  if (code === "CART_CHANGED" || code === "CONFIRMATION_EXPIRED" || code === "CONFIRMATION_INVALID") {
+    say(state, "I did not order: the preview is out of date. Here is a fresh one.");
+    const fresh = await makePreview(state);
+    if (!fresh.ok) say(state, ` ${fresh.data.error.message}.`);
+    return null; // finishTurn records the new preview as pending.
+  }
+  say(state, `I could not place the order. ${message}.`);
+  return null;
+}
+
+async function converse(state: TurnState, history: Content[]): Promise<void> {
+  const { user, llm, message } = state.input;
+  const declarations: FunctionDeclaration[] = (await state.tools.list())
+    // Ordering is deliberately not available to the model.
+    .filter((tool) => tool.name !== "place_order")
+    .map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      parametersJsonSchema: tool.inputSchema,
+    }));
+  const cart = await state.tools.call("view_cart");
+  const system = systemPrompt(user, {
+    restaurant: cart.data.restaurant_name,
+    items: cart.data.items,
+    total: cart.data.total,
+  });
+
+  let cartChanged = false;
+  for (let step = 0; step < MAX_STEPS; step++) {
+    if (state.reply && !state.reply.endsWith("\n")) say(state, "\n");
+    const reply = await llm.generate({
+      system,
+      contents: [...history, ...state.contents],
+      tools: declarations,
+      onText: (delta) => say(state, delta),
+    });
+    state.models.add(reply.model);
+    state.inputTokens += reply.inputTokens;
+    state.outputTokens += reply.outputTokens;
+    state.contents.push({ role: "model", parts: reply.parts });
+
+    const calls = reply.parts.flatMap((p) => (p.functionCall ? [p.functionCall] : []));
+    if (calls.length === 0) break;
+
+    const responses: Part[] = [];
+    for (const call of calls) {
+      const name = call.name ?? "";
+      let outcome: ToolOutcome;
+      if (!declarations.some((d) => d.name === name)) {
+        outcome = { ok: false, data: { error: { code: "NOT_ALLOWED", message: "That tool is not available" } } };
+      } else if (name === "cancel_order" && !mentionsCancel(message)) {
+        outcome = {
+          ok: false,
+          data: { error: { code: "NOT_ALLOWED", message: "The customer did not ask to cancel. Ask them" } },
+        };
+      } else {
+        const args = enforceStated(name, call.args ?? {}, state.stated, user.budget);
+        outcome = name === "preview_order" ? await makePreview(state) : await useTool(state, name, args);
+      }
+      if (name === "add_to_cart") {
+        // A preview taken before this change no longer describes the cart.
+        state.preview = null;
+        cartChanged ||= outcome.ok;
+      }
+      responses.push({ functionResponse: { id: call.id, name, response: outcome.data } });
+    }
+    state.contents.push({ role: "user", parts: responses });
+  }
+
+  // The customer always sees a preview of a changed cart, whether or not the model asked for one.
+  if (cartChanged && !state.preview) {
+    const current = await state.tools.call("view_cart");
+    if (current.data.items.length > 0 && current.data.problems.length === 0) await makePreview(state);
+  }
+}
+
+async function claimConversation(user: UserDoc, message: string, id?: string) {
+  const lockedUntil = new Date(Date.now() + LOCK_MS);
+  if (!id) return Conversation.create({ userId: user._id, title: message.slice(0, 60), lockedUntil });
+
+  const claimed = await Conversation.findOneAndUpdate(
+    { _id: id, userId: user._id, $or: [{ lockedUntil: null }, { lockedUntil: { $lt: new Date() } }] },
+    { lockedUntil },
+    { returnDocument: "after" },
+  );
+  if (claimed) return claimed;
+  if (await Conversation.exists({ _id: id, userId: user._id })) {
+    throw new AppError(409, "BUSY", "Genie is still answering your last message");
+  }
+  throw new AppError(404, "CONVERSATION_NOT_FOUND", "No such conversation");
+}
+
+/** Runs one customer message to completion and records it. */
+export async function runTurn(input: TurnInput) {
+  const started = Date.now();
+  const { user, message, emit } = input;
+  const conversation = await claimConversation(user, message, input.conversationId);
+  let tools: Tools | undefined;
+  try {
+    emit({ type: "conversation", conversation_id: conversation.id });
+    const pending = conversation.pending as Pending | null;
+    // A preview can only be answered by the very next message.
+    conversation.pending = null;
+    await conversation.save();
+
+    const previous = await Message.find({ conversationId: conversation._id })
+      .sort({ createdAt: -1 })
+      .limit(HISTORY_TURNS)
+      .lean();
+    const history = previous.reverse().flatMap((m) => m.contents as Content[]);
+
+    tools = await openTools(input.mcpUrl, input.token);
+    const state: TurnState = {
+      input,
+      tools,
+      stated: mergeStated((conversation.stated as Stated | null) ?? { allergens: [] }, readStated(message)),
+      reply: "",
+      toolCalls: [],
+      preview: null,
+      contents: [{ role: "user", parts: [{ text: message }] }],
+      models: new Set(),
+      inputTokens: 0,
+      outputTokens: 0,
+    };
+
+    let nextPending: Pending | null = null;
+    if (pending && isApproval(message)) {
+      nextPending = await answerPreview(state, pending);
+      state.contents.push({ role: "model", parts: [{ text: state.reply }] });
+    } else {
+      await converse(state, history);
+    }
+
+    if (state.preview) {
+      emit({ type: "preview", preview: state.preview });
+      const ask = `${state.reply ? "\n\n" : ""}Total ₹${state.preview.total}. Reply **yes** to place this order.`;
+      // Not added to the model's history, or it starts writing this line itself.
+      say(state, ask);
+      nextPending = {
+        confirmationId: state.preview.confirmation_id,
+        total: state.preview.total,
+        requires: state.preview.requires,
+        warnings: state.preview.warnings,
+        askedAgain: false,
+      };
+    }
+    if (!state.reply) say(state, "Sorry, I could not work that out. Could you say it differently?");
+
+    conversation.pending = nextPending;
+    conversation.stated = state.stated;
+    conversation.markModified("pending");
+    conversation.markModified("stated");
+    await conversation.save();
+
+    const result = {
+      conversationId: conversation.id as string,
+      reply: state.reply,
+      toolCalls: state.toolCalls,
+      preview: state.preview,
+      inputTokens: state.inputTokens,
+      outputTokens: state.outputTokens,
+      models: [...state.models],
+      latencyMs: Date.now() - started,
+    };
+    await Message.create({
+      ...result,
+      conversationId: conversation._id,
+      userId: user._id,
+      text: message,
+      contents: state.contents,
+    });
+    return result;
+  } finally {
+    await tools?.close().catch(() => {});
+    await Conversation.updateOne({ _id: conversation._id }, { lockedUntil: null });
+  }
+}

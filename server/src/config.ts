@@ -13,6 +13,10 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   ENFORCE_OPEN_HOURS: z.stringbool().default(false),
   ORDER_STEP_SECONDS: z.coerce.number().positive().default(20),
+  // Without a key the API and MCP server still run; only Genie's chat is unavailable.
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
+  GEMINI_FALLBACK_MODEL: z.string().default("gemini-3.1-flash-lite"),
 });
 
 export type Config = z.infer<typeof schema>;

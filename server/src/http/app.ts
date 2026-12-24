@@ -17,11 +17,25 @@ import {
 } from "../commerce/users.js";
 import { rulesFrom, type Config } from "../config.js";
 import { AppError } from "../errors.js";
+import { geminiLlm } from "../genie/llm.js";
 import { mcpRoute } from "../mcp/route.js";
 import { commerceRoutes } from "./commerce-routes.js";
+import { genieRoutes, type GenieDeps } from "./genie-routes.js";
 
-const perMinute = (limit: number) =>
+function genieDefaults(config: Config): GenieDeps {
+  const key = config.GEMINI_API_KEY;
+  return {
+    llm: key ? geminiLlm(key, [config.GEMINI_MODEL, config.GEMINI_FALLBACK_MODEL]) : undefined,
+    mcpUrl: () => `http://127.0.0.1:${config.PORT}/mcp`,
+  };
+}
+
+const isLoopback = (ip = "") => ip === "::1" || ip.endsWith("127.0.0.1");
+
+const perMinute = (limit: number, skipLoopback = false) =>
   rateLimit({
+    // Genie calls /mcp over loopback for every customer, so those are not one client.
+    skip: (req) => skipLoopback && isLoopback(req.ip),
     windowMs: 60_000,
     limit,
     standardHeaders: "draft-8",
@@ -44,7 +58,7 @@ const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
   }
 };
 
-export function createApp(config: Config) {
+export function createApp(config: Config, genie: GenieDeps = genieDefaults(config)) {
   const app = express();
   // Behind one hosting proxy in production, so rate limits see the real client IP.
   if (config.NODE_ENV === "production") app.set("trust proxy", 1);
@@ -88,7 +102,8 @@ export function createApp(config: Config) {
 
   const rules = rulesFrom(config);
   app.use("/api", commerceRoutes(auth, rules));
-  app.all("/mcp", perMinute(600), mcpRoute(config.JWT_SECRET, rules));
+  app.all("/mcp", perMinute(600, true), mcpRoute(config.JWT_SECRET, rules));
+  app.use("/api", genieRoutes(auth, perMinute(30), genie));
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "No such route" } });

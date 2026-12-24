@@ -6,6 +6,7 @@ import request from "supertest";
 import { importCatalog } from "../src/commerce/import.js";
 import { initModels } from "../src/commerce/models.js";
 import type { Config } from "../src/config.js";
+import type { Llm } from "../src/genie/llm.js";
 import { createApp } from "../src/http/app.js";
 
 export const config: Config = {
@@ -15,22 +16,26 @@ export const config: Config = {
   JWT_SECRET: "test-secret-that-is-at-least-32-characters",
   ENFORCE_OPEN_HOURS: false,
   ORDER_STEP_SECONDS: 20,
+  GEMINI_MODEL: "unused",
+  GEMINI_FALLBACK_MODEL: "unused",
 };
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 /** A real replica set with the dataset loaded, and the app on top of it. */
-export async function startTestApp() {
+export async function startTestApp(llm?: Llm) {
   const db = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
   await mongoose.connect(db.getUri());
   await initModels();
   await importCatalog();
-  const app = createApp(config);
+  let url = "";
+  const app = createApp(config, { llm, mcpUrl: () => `${url}/mcp` });
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
+  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
     api: request(app),
-    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    url,
     async stop() {
       server.closeAllConnections();
       server.close();
