@@ -4,6 +4,7 @@ import { AppError } from "../errors.js";
 import {
   enforceStated,
   isApproval,
+  isCartPeek,
   mentionsCancel,
   mergeStated,
   readStated,
@@ -119,6 +120,22 @@ async function answerPreview(state: TurnState, pending: Pending): Promise<Pendin
   }
   say(state, `I could not place the order. ${message}.`);
   return null;
+}
+
+/** Showing the cart needs no model, and leaves the open preview answerable. */
+async function showCart(state: TurnState, pending: Pending): Promise<Pending> {
+  const { data: cart } = await useTool(state, "view_cart", {});
+  const lines = (cart.items as { name: string; quantity: number; price: number }[])
+    .map((i) => `${i.quantity} × ${i.name} (₹${i.price * i.quantity})`)
+    .join(", ");
+  say(
+    state,
+    lines
+      ? `In your cart from ${cart.restaurant_name}: ${lines}. Total ₹${cart.total}. Reply **yes** to place this order.`
+      : "Your cart is empty.",
+  );
+  // If the cart changed elsewhere since the preview, placing the order refuses and shows a new one.
+  return pending;
 }
 
 async function converse(state: TurnState, history: Content[]): Promise<void> {
@@ -274,6 +291,9 @@ export async function runTurn(input: TurnInput) {
     let nextPending: Pending | null = null;
     if (pending && isApproval(message)) {
       nextPending = await answerPreview(state, pending);
+      state.contents.push({ role: "model", parts: [{ text: state.reply }] });
+    } else if (pending && isCartPeek(message)) {
+      nextPending = await showCart(state, pending);
       state.contents.push({ role: "model", parts: [{ text: state.reply }] });
     } else {
       await converse(state, history);

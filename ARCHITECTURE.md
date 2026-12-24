@@ -110,7 +110,7 @@ A prompt is a request; a model can ignore it or be talked out of it. The databas
 
 The id is claimed inside a transaction, so two simultaneous calls create one order. Only the newest preview is valid.
 
-An id proves a preview happened, not that a person agreed. Genie therefore withholds `place_order` from the model: code places the order only when the very next message after a preview is nothing but a yes. For outside assistants the server cannot see the person. It marks `place_order` as destructive so clients can prompt, and tells the assistant to wait for a yes.
+An id proves a preview happened, not that a person agreed. Genie therefore withholds `place_order` from the model: code places the order only when the very next message after a preview is nothing but a yes. Asking only to see the cart is answered by code and keeps the preview open. For outside assistants the server cannot see the person. It marks `place_order` as destructive so clients can prompt, and tells the assistant to wait for a yes.
 
 ## Guardrails
 

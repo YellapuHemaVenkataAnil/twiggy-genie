@@ -25,6 +25,14 @@ export function isApproval(message: string): boolean {
   return APPROVAL.test(text) && HAS_YES.test(text);
 }
 
+const CART_PEEK =
+  /^(?:please )?(?:(?:show|view|see|check)(?: me)?(?: my| the)? cart|what(?:'s| is) in (?:my|the) cart|(?:my |mera )?cart (?:dikhao|dikha do|batao))(?: please)?$/;
+
+/** True when the message only asks to see the cart, so a preview can stay open. */
+export function isCartPeek(message: string): boolean {
+  return CART_PEEK.test(message.toLowerCase().replace(/’/g, "'").replace(/[^a-z' ]+/g, " ").replace(/\s+/g, " ").trim());
+}
+
 export function mentionsCancel(message: string): boolean {
   return /\bcancel/i.test(message) && !/\b(?:don'?t|do not|never) cancel/i.test(message);
 }
@@ -49,6 +57,12 @@ function statedAllergens(text: string): string[] {
     ...text.matchAll(/\b(?:no|without|avoid) ((?:tree |ground |shell ?)?[a-z]+)/g),
     ...text.matchAll(/\b((?:tree[ -]|ground[ -]|shell)?[a-z]+)[ -]free\b/g),
   ].map((m) => m[1]!);
+  // Hinglish puts the word after or says "bina": "peanut nahi", "bina dairy", "soy se allergy".
+  loose.push(
+    ...[...text.matchAll(/\bbina ([a-z]+)/g), ...text.matchAll(/\b([a-z]+) (?:nahi|nahin|mat|ke bina|se allergy)\b/g)].map(
+      (m) => m[1]!,
+    ),
+  );
   found.push(...normalizeAllergens(loose).allergens);
   return [...new Set(found)];
 }
@@ -59,7 +73,8 @@ function statedDiet(text: string): Diet | undefined {
   const saysVeg =
     /\b(?:i am|i'm|im) (?:a )?(?:pure )?veg(?:etarian)?\b/.test(text) ||
     /(?<!non[ -]?)(?<!not )(?<!not a )\bvegetarian\b/.test(text) ||
-    /\bpure veg\b/.test(text);
+    /\bpure veg\b/.test(text) ||
+    /(?<!non[ -]?)\bveg(?:etarian)? (?:hoon|hun|hu)\b/.test(text);
   return saysVeg ? "veg" : undefined;
 }
 

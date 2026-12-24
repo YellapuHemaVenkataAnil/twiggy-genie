@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { enforceStated, isApproval, mentionsCancel, readStated } from "../src/genie/consent.js";
+import { enforceStated, isApproval, mentionsCancel, readStated, isCartPeek } from "../src/genie/consent.js";
 
 describe("isApproval", () => {
   it.each(["yes", "Yes!", "yes please", "ok, place the order", "Yes, place the order.", "go ahead", "confirm", "haan", "haan ji order kar do"])(
@@ -71,4 +71,21 @@ it("only treats a real request as a cancellation", () => {
   expect(mentionsCancel("please cancel my order")).toBe(true);
   expect(mentionsCancel("don't cancel it")).toBe(false);
   expect(mentionsCancel("where is my order")).toBe(false);
+});
+
+describe("Hinglish and cart requests", () => {
+  it.each(["peanut nahi chahiye", "bina peanut", "peanut ke bina", "mujhe peanut se allergy hai"])(
+    "reads the allergy in %j",
+    (message) => expect(readStated(message).allergens).toContain("peanut"),
+  );
+
+  it("reads a Hinglish diet, limit and approval", () => {
+    expect(readStated("main veg hoon, 300 ke andar")).toMatchObject({ diet: "veg", maxTotal: 300 });
+    expect(isApproval("haan kar do")).toBe(true);
+  });
+
+  it("tells looking at the cart from changing it", () => {
+    for (const look of ["show my cart", "What's in my cart?", "cart dikhao"]) expect(isCartPeek(look)).toBe(true);
+    for (const change of ["show my cart and add a dosa", "clear my cart", "yes"]) expect(isCartPeek(change)).toBe(false);
+  });
 });

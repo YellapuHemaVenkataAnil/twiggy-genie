@@ -100,6 +100,18 @@ describe("confirmation", () => {
     expect(await me.orders()).toHaveLength(0);
   });
 
+  it("keeps the preview open when the customer only looks at the cart", async () => {
+    const me = await customer();
+    script = [addDosa()];
+    await me.say("a dosa");
+    requests.length = 0;
+    const look = await me.say("show my cart");
+    expect(look.calls).toEqual(["view_cart"]);
+    expect(look.text).toContain("Total ₹343");
+    expect(requests).toHaveLength(0);
+    expect((await me.say("yes")).order.status).toBe("PLACED");
+  });
+
   it("asks a second time above ₹2,000", async () => {
     const me = await customer({ budget: 9000 });
     script = [addDosa(6)];
