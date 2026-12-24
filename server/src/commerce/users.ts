@@ -1,4 +1,3 @@
-import { createHash, randomInt } from "node:crypto";
 import bcrypt from "bcryptjs";
 import type { HydratedDocument } from "mongoose";
 import { z } from "zod";
@@ -6,12 +5,10 @@ import { AppError } from "../errors.js";
 import { Restaurant, User, type UserRecord } from "./models.js";
 import { DIETS, normalizeAllergens, parseCity, type City } from "./vocabulary.js";
 
-const PASSWORD_ROUNDS = 10;
+export const PASSWORD_ROUNDS = 10;
 export const DEFAULT_BUDGET = 500;
-/** The shared login in the README. Nobody may reset its password or take its recovery code. */
+/** The shared login in the README. Nobody may reset its password. */
 export const DEMO_EMAIL = "demo@twiggy.example";
-// 32 symbols without 0, O, 1 or I. Sixteen of them are 80 random bits, so a fast hash is enough.
-const CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 export type UserDoc = HydratedDocument<UserRecord>;
 
@@ -43,7 +40,7 @@ export const evalProfileInput = z.object({
 });
 
 // bcrypt ignores everything after 72 bytes, so longer passwords are refused.
-const newPassword = z
+export const newPassword = z
   .string()
   .min(8)
   .refine((p) => Buffer.byteLength(p) <= 72, "Password is too long");
@@ -53,14 +50,6 @@ export const registerInput = evalProfileInput.extend({
   password: newPassword,
   address: address.optional(),
 });
-
-export const recoverInput = z.object({
-  email: z.string().max(200),
-  recovery_code: z.string().max(100),
-  password: newPassword,
-});
-
-export const passwordCheckInput = z.object({ password: z.string().max(200) });
 
 export const loginInput = z.object({
   email: z.string().max(200),
@@ -85,7 +74,6 @@ async function createUser(
     address?: string;
     email?: string;
     passwordHash?: string;
-    recoveryHash?: string;
     isEval?: boolean;
   },
 ): Promise<UserDoc> {
@@ -103,24 +91,11 @@ export function createEvalUser(profile: z.infer<typeof evalProfileInput>): Promi
   return createUser({ ...profile, isEval: true });
 }
 
-/** Ignores case, spaces and dashes, so a code typed by hand still matches. */
-const hashCode = (code: string) =>
-  createHash("sha256").update(code.toUpperCase().replace(/[^0-9A-Z]/g, "")).digest("hex");
-
-/** The code is returned once, to be shown to its owner. Only the hash is stored. */
-function newRecoveryCode() {
-  const symbols = Array.from({ length: 16 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]);
-  const code = symbols.join("").match(/.{4}/g)!.join("-");
-  return { code, hash: hashCode(code) };
-}
-
-export async function registerUser(input: z.infer<typeof registerInput>) {
+export async function registerUser(input: z.infer<typeof registerInput>): Promise<UserDoc> {
   const { password, ...profile } = input;
   const passwordHash = await bcrypt.hash(password, PASSWORD_ROUNDS);
-  const recovery = profile.email.toLowerCase() === DEMO_EMAIL ? undefined : newRecoveryCode();
   try {
-    const user = await createUser({ ...profile, passwordHash, recoveryHash: recovery?.hash });
-    return { user, recoveryCode: recovery?.code };
+    return await createUser({ ...profile, passwordHash });
   } catch (error) {
     if ((error as { code?: number }).code === 11000) {
       throw new AppError(409, "EMAIL_TAKEN", "An account with this email already exists");
@@ -139,43 +114,6 @@ export async function verifyLogin(input: z.infer<typeof loginInput>): Promise<Us
     throw new AppError(401, "INVALID_CREDENTIALS", "Wrong email or password");
   }
   return user;
-}
-
-/**
- * Sets a new password with the recovery code. The code is matched and replaced in
- * one write, so it works once, and every earlier token stops working.
- */
-export async function recoverAccount(input: z.infer<typeof recoverInput>) {
-  const email = input.email.trim().toLowerCase();
-  // Hashed before the lookup, so a wrong email and a wrong code take similar time.
-  const passwordHash = await bcrypt.hash(input.password, PASSWORD_ROUNDS);
-  const next = newRecoveryCode();
-  const user =
-    email === DEMO_EMAIL
-      ? null
-      : await User.findOneAndUpdate(
-          { email, recoveryHash: hashCode(input.recovery_code) },
-          { $set: { passwordHash, recoveryHash: next.hash }, $inc: { tokenVersion: 1 } },
-          { returnDocument: "after" },
-        );
-  if (!user) {
-    throw new AppError(400, "INVALID_RECOVERY", "Wrong email or recovery code");
-  }
-  return { user, recoveryCode: next.code };
-}
-
-/** A fresh code for a signed-in customer, replacing any earlier one. */
-export async function replaceRecoveryCode(user: UserDoc, password: string): Promise<string> {
-  if (user.email === DEMO_EMAIL) {
-    throw new AppError(403, "DEMO_ACCOUNT", "The shared demo account has no recovery code");
-  }
-  // 403, not 401: the session is fine, and 401 would sign the customer out.
-  if (!user.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
-    throw new AppError(403, "WRONG_PASSWORD", "Wrong password");
-  }
-  const next = newRecoveryCode();
-  await User.updateOne({ _id: user._id }, { $set: { recoveryHash: next.hash } });
-  return next.code;
 }
 
 export async function updateProfile(

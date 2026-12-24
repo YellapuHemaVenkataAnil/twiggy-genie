@@ -15,6 +15,9 @@ const schema = z.object({
   ORDER_STEP_SECONDS: z.coerce.number().positive().default(20),
   // Without a key the API and MCP server still run; only Genie's chat is unavailable.
   GEMINI_API_KEY: z.string().optional(),
+  // Email for password reset codes. Without both, "forgot password" is unavailable.
+  BREVO_API_KEY: z.string().optional(),
+  MAIL_FROM: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
   // Comma separated, tried in order. Each model has its own free quota.
   GEMINI_FALLBACK_MODEL: z.string().default("gemini-3.1-flash-lite,gemini-3-flash-preview"),

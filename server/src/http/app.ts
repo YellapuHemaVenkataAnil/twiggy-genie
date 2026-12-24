@@ -6,24 +6,22 @@ import helmet from "helmet";
 import mongoose from "mongoose";
 import { z, ZodError } from "zod";
 import { currentUser, EVAL_TTL, requireAuth, SESSION_TTL, signToken } from "../auth/tokens.js";
+import { forgotInput, resetInput, resetPassword, sendResetCode } from "../commerce/password-reset.js";
 import {
   createEvalUser,
   evalProfileInput,
   loginInput,
-  passwordCheckInput,
   profileUpdateInput,
   publicProfile,
-  recoverAccount,
-  recoverInput,
   registerInput,
   registerUser,
-  replaceRecoveryCode,
   updateProfile,
   verifyLogin,
 } from "../commerce/users.js";
 import { geminiModels, rulesFrom, type Config } from "../config.js";
 import { AppError } from "../errors.js";
 import { geminiLlm } from "../genie/llm.js";
+import { brevoMailer, type Mailer } from "../mail.js";
 import { mcpRoute } from "../mcp/route.js";
 import { commerceRoutes } from "./commerce-routes.js";
 import { genieRoutes, type GenieDeps } from "./genie-routes.js";
@@ -64,7 +62,14 @@ const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
   }
 };
 
-export function createApp(config: Config, genie: GenieDeps = genieDefaults(config)) {
+const mailerFrom = ({ BREVO_API_KEY, MAIL_FROM }: Config): Mailer | undefined =>
+  BREVO_API_KEY && MAIL_FROM ? brevoMailer(BREVO_API_KEY, MAIL_FROM) : undefined;
+
+export function createApp(
+  config: Config,
+  genie: GenieDeps = genieDefaults(config),
+  mailer: Mailer | undefined = mailerFrom(config),
+) {
   const app = express();
   // Behind one hosting proxy in production, so rate limits see the real client IP.
   if (config.NODE_ENV === "production") app.set("trust proxy", 1);
@@ -88,8 +93,8 @@ export function createApp(config: Config, genie: GenieDeps = genieDefaults(confi
   const credentialLimit = perMinute(10);
 
   app.post("/api/auth/register", credentialLimit, async (req, res) => {
-    const { user, recoveryCode } = await registerUser(registerInput.parse(req.body));
-    res.status(201).json({ token: session(user), profile: publicProfile(user), recovery_code: recoveryCode });
+    const user = await registerUser(registerInput.parse(req.body));
+    res.status(201).json({ token: session(user), profile: publicProfile(user) });
   });
 
   app.post("/api/auth/login", credentialLimit, async (req, res) => {
@@ -97,14 +102,19 @@ export function createApp(config: Config, genie: GenieDeps = genieDefaults(confi
     res.json({ token: session(user), profile: publicProfile(user) });
   });
 
-  app.post("/api/auth/recover", credentialLimit, async (req, res) => {
-    const { user, recoveryCode } = await recoverAccount(recoverInput.parse(req.body));
-    res.json({ token: session(user), profile: publicProfile(user), recovery_code: recoveryCode });
+  app.post("/api/auth/forgot", credentialLimit, (req, res) => {
+    const { email } = forgotInput.parse(req.body);
+    if (!mailer) throw new AppError(503, "MAIL_NOT_CONFIGURED", "Password reset by email is not set up yet");
+    // Answered at once and the same for every address, so it does not reveal who has an account.
+    res.status(202).json({ sent: true });
+    sendResetCode(email, config.JWT_SECRET, mailer).catch((error) =>
+      console.error("Reset email failed:", (error as Error).message),
+    );
   });
 
-  app.post("/api/profile/recovery-code", credentialLimit, auth, async (req, res) => {
-    const { password } = passwordCheckInput.parse(req.body);
-    res.json({ recovery_code: await replaceRecoveryCode(currentUser(req), password) });
+  app.post("/api/auth/reset", credentialLimit, async (req, res) => {
+    const user = await resetPassword(resetInput.parse(req.body), config.JWT_SECRET);
+    res.json({ token: session(user), profile: publicProfile(user) });
   });
 
   app.get("/api/profile", auth, (req, res) => {

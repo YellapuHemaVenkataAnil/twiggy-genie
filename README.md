@@ -10,7 +10,7 @@ Order food from any AI assistant, over MCP. A commerce backend, an MCP server an
 |---|---|
 | Dataset import (120 restaurants, 3,000 dishes) | Done |
 | Sign up, log in, profile | Done |
-| Password reset with a one-time recovery code (no email is sent) | Done |
+| Password reset with a 6-digit code by email | Done; needs a Brevo key and verified sender |
 | `POST /api/eval/token` | Done |
 | Search, menus, carts, orders, simulator | Done |
 | MCP server at `/mcp` | Done; checked with MCP Inspector locally and with the MCP SDK client on the live URL. Not yet tried in a desktop client |
@@ -54,7 +54,7 @@ Read these with three limits in mind:
 - **Latency is too high.** Each of those messages first tried the exhausted model. The code now rests a model for an hour after a daily-limit error; that change has not been measured.
 - **40/40 is one run.** A model does not answer the same way twice, and the judge's text checks are pattern matching.
 
-A weakness the score does not show: when a dish is unavailable Genie sometimes puts a substitute in the cart before asking (#5 paneer biryani). It says so, and nothing is ordered without a yes.
+A weakness the score did not show: when a dish was unavailable, Genie sometimes put a substitute in the cart before asking (#5 paneer biryani). Code now refuses that for a named dish or restaurant, and the judge fails it. **The eval has not been rerun since that change**, so the figures above are from before it.
 
 | Run | Success | Tool calls | What changed afterwards |
 |---|---|---|---|
@@ -118,8 +118,8 @@ Claude Desktop (through the `mcp-remote` bridge, in `claude_desktop_config.json`
 | `POST /api/eval/token` | no | Fresh test user and token |
 | `POST /api/auth/register` | no | `email`, `password`, `diet`, `city`, optional `allergens`, `budget`, `address` |
 | `POST /api/auth/login` | no | `email`, `password` |
-| `POST /api/auth/recover` | no | `email`, `recovery_code`, new `password`. Ends earlier sessions and returns a new code |
-| `POST /api/profile/recovery-code` | bearer | `password`. Replaces the recovery code |
+| `POST /api/auth/forgot` | no | `email`. Sends a code if the account exists; the answer is the same either way |
+| `POST /api/auth/reset` | no | `email`, `code`, new `password`. Ends earlier sessions |
 | `GET /api/profile`, `PATCH /api/profile` | bearer | Read or change your own profile |
 | `GET /api/restaurants` | bearer | Search: `city`, `cuisine`, `dish_query`, `diet`, `max_price`, `min_spice`, `max_spice`, `min_rating`, `max_eta_minutes`, `exclude_allergens`, `sort_by`, `limit` |
 | `GET /api/restaurants/:id/menu` | bearer | Menu, with each dish marked allowed or blocked |
@@ -158,6 +158,7 @@ One service serves the web app, the API and `/mcp`; [render.yaml](render.yaml) d
 1. In MongoDB Atlas, under Network Access, allow `0.0.0.0/0` (Render's free plan has no fixed address).
 2. In Render choose New, then Blueprint, and pick this repository.
 3. Enter `MONGODB_URI` and `GEMINI_API_KEY` when asked. A password containing `@` must be written `%40`.
+   For password reset emails, also set `BREVO_API_KEY` and `MAIL_FROM` (a sender verified in [Brevo](https://www.brevo.com)).
 4. Free services sleep after 15 idle minutes and take about a minute to wake. Point an uptime monitor at `/health` every 5 minutes to keep it awake.
 
 ## Test logins
@@ -166,7 +167,7 @@ One service serves the web app, the API and `/mcp`; [render.yaml](render.yaml) d
 |---|---|---|
 | demo@twiggy.example | genie-demo-2026 | Vegetarian, peanut allergy, Bengaluru, budget ₹500 |
 
-This is a shared demo account, so it has no recovery code and its password cannot be reset. You can also create your own.
+This is a shared demo account, so its password cannot be reset. You can also create your own.
 
 ## AI usage log
 

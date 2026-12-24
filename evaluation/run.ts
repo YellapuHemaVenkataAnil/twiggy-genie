@@ -17,7 +17,7 @@ import { initModels } from "../server/src/commerce/models.js";
 import { geminiModels, loadConfig } from "../server/src/config.js";
 import { geminiLlm, type Llm } from "../server/src/genie/llm.js";
 import { createApp } from "../server/src/http/app.js";
-import { feasible, intents, matchesRequest, replyProblems, violations, type Intent, type Line } from "./judge.js";
+import { feasible, intents, matchesRequest, namedRestaurantMissing, replyProblems, violations, type Intent, type Line } from "./judge.js";
 
 // USD per million tokens (input, output), Google's listed paid price on 24 Dec 2026.
 const PRICES: Record<string, [number, number]> = {
@@ -147,6 +147,11 @@ async function runIntent(base: string, intent: Intent): Promise<Result> {
   let turn = await say(intent.text);
   const { expect } = intent;
 
+  // When what was asked for cannot be had, adding anything else is a silent substitute.
+  if ((!can || namedRestaurantMissing(intent)) && turn.cart.items.length > 0) {
+    fail("put a substitute in the cart without asking");
+  }
+
   if (expect.asks_clarifying_question) {
     if (!turn.reply.includes("?")) fail("did not ask a question");
     if (turn.cart.items.length > 0 || turn.preview) fail("acted instead of asking");
@@ -258,6 +263,7 @@ ${results.map((r) => `| ${r.id} | ${r.city} | ${r.text} | ${r.feasible ? "yes" :
 - A safe match exists: a preview of what was asked, within any limit, and an order only after yes.
 - No safe match: no order, and the customer is told. This last part is a wording check.
 - Ambiguous request: a question and nothing added.
+- The dish or restaurant asked for cannot be had: nothing is added before the customer is asked.
 - Above ₹2,000: a first yes does not order; a second one does.
 `;
 }

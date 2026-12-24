@@ -13,6 +13,7 @@ import type { Llm } from "./llm.js";
 import { openTools, type ToolOutcome, type Tools } from "./mcp-client.js";
 import { Conversation, Message } from "./models.js";
 import { systemPrompt } from "./prompt.js";
+import { readAsked, substitutes } from "./substitution.js";
 
 const MAX_STEPS = 8;
 /** After this many look-ups in one message, the model must use what it has. */
@@ -137,6 +138,10 @@ async function converse(state: TurnState, history: Content[]): Promise<void> {
     total: cart.data.total,
   });
 
+  const asked = await readAsked(message);
+  // Changing the quantity of something already chosen is never a substitute.
+  const inCart = new Set((cart.data.items as { dish_id: string }[]).map((i) => i.dish_id));
+
   let cartChanged = false;
   let lookups = 0;
   let reminded = false;
@@ -185,9 +190,18 @@ async function converse(state: TurnState, history: Content[]): Promise<void> {
         };
       } else {
         const args = enforceStated(name, call.args ?? {}, state.stated, user.budget);
-        outcome = name === "preview_order" ? await makePreview(state) : await useTool(state, name, args);
+        const swap =
+          name === "add_to_cart" && args.quantity !== 0 && !inCart.has(args.dish_id as string)
+            ? await substitutes(asked, args.dish_id)
+            : null;
+        if (swap) {
+          const advice = "Do not add it. Say what is not available, offer this by name and ask if they want it";
+          outcome = { ok: false, data: { error: { code: "ASK_FIRST", message: `${swap}. ${advice}` } } };
+        } else {
+          outcome = name === "preview_order" ? await makePreview(state) : await useTool(state, name, args);
+        }
       }
-      if (name === "add_to_cart") {
+      if (name === "add_to_cart" && outcome.data.error?.code !== "ASK_FIRST") {
         // A preview taken before this change no longer describes the cart.
         state.preview = null;
         cartChanged ||= outcome.ok;

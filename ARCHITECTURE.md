@@ -30,7 +30,7 @@ flowchart LR
 |---|---|---|
 | Commerce core | `server/src/commerce` | All business rules. REST and MCP both call it, so they cannot disagree |
 | MCP server | `server/src/mcp` | Eight tools with typed input and output schemas, bound to the token's user |
-| Genie | `server/src/genie` | Model loop, consent, conversation memory. Reaches the catalogue only through `/mcp` |
+| Genie | `server/src/genie` | Model loop, consent, conversation memory. The model reaches the catalogue only through `/mcp` |
 | REST API | `server/src/http` | Accounts, profile, cart panel, order tracking, chat stream |
 | Web app | `web` | Chat with tool trace, live cart, tracking, profile |
 | Evals | `evaluation` | Runs the sample intents end to end and judges them from records |
@@ -50,7 +50,7 @@ erDiagram
 
 | Collection | Contents | Constraint or index |
 |---|---|---|
-| users | login, recovery code hash, token version, diet, allergens, city, address, location, budget | unique email |
+| users | login, reset code hash, token version, diet, allergens, city, address, location, budget | unique email |
 | restaurants, dishes | the dataset, keeping its ids (R001, D0001) | city, restaurant, price |
 | carts | one restaurant, lines, restrictions stated while ordering | one per user; version checked on save |
 | orderconfirmations | owner, snapshot fingerprint, required approvals, expiry | used once |
@@ -63,7 +63,7 @@ Orders copy names and prices, so later catalogue changes do not rewrite history.
 
 Passwords are hashed with bcrypt. A JWT carries the user id and token version: 7 days for web sessions, 60 days for evaluation tokens. `authenticate()` in `auth/tokens.ts` is the single route from a token to a user, for REST and MCP alike. The profile is read from the database on each request. No endpoint or tool accepts a user id.
 
-**Forgotten password.** Sign-up shows a random 16-character recovery code once; only its SHA-256 is stored (80 random bits cannot be guessed, so a slow hash adds nothing). Reset takes email, code and a new password, matches and replaces the code in one database write, and raises the token version, which ends every earlier session. A wrong email and a wrong code get the same answer. A signed-in customer can create a new code after re-entering the password. The shared demo account can do neither.
+**Forgotten password.** A 6-digit code is emailed through Brevo's HTTP API (Render's free plan blocks SMTP). Only a keyed hash is stored. Six digits can be guessed, so a code lasts 10 minutes and allows 5 tries, and an account gets at most 5 codes a day, one a minute. A reset raises the token version, which ends every earlier session. Asking for a code gets the same answer for any address. The shared demo account cannot be reset.
 
 `POST /api/eval/token` creates a new user for each call. The request has no address, so the location is the centre of that city's restaurants.
 
@@ -123,10 +123,11 @@ An id proves a preview happened, not that a person agreed. Genie therefore withh
 | Budget | A limit stated for an order blocks; the profile budget needs approval |
 | Closed restaurant | `is_open: false` refuses at add and at placement |
 | Cross-user access | Every query filters by the token's user; a foreign id looks like a missing one |
+| Silent substitute | If the customer names a dish (two or more words) or a restaurant, code refuses to add anything else until the next message |
 | Invented or unobtainable dish | The search tool lists the only dishes this customer can get; code corrects a claim of adding something that was not added |
 | Endless searching | At most 4 look-ups per message, and the last step has no tools |
 | Model quota | Falls back to the next of three models; one at its daily limit is rested for an hour |
-| Abuse | Rate limits on token, login, recovery, chat and `/mcp` |
+| Abuse | Rate limits on token, login, password reset, chat and `/mcp` |
 
 ## Order lifecycle
 
@@ -155,5 +156,5 @@ One Render service (`render.yaml`) serves the web app, `/api` and `/mcp` from on
 | Rate limits held in memory | One instance | Would need a shared store to scale out |
 | Token in `localStorage` | Same token works for MCP clients | Exposed to script injection; React escapes content and a CSP is set |
 | Tokens revoked only by a password reset | Simple; the user is read on each request anyway | No logout-everywhere button |
-| Recovery code, not email reset | No mail service to run or pay for | Lose both password and code and the account is gone |
+| Emailed code through a free mail service | Nothing for the customer to save | Depends on the service; mail from a free sender address may land in spam |
 | Free hosting and free Gemini tier | No cost | Cold starts if not pinged; per-minute and daily model limits |

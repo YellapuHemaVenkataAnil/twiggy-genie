@@ -36,6 +36,7 @@ interface Dish {
 }
 interface Restaurant {
   id: string;
+  name: string;
   city: string;
   lat: number;
   lng: number;
@@ -113,6 +114,15 @@ export function feasible(intent: Intent): boolean {
       wanted(intent, d)
     );
   });
+}
+
+/** The request names a restaurant that cannot take this customer's order. */
+export function namedRestaurantMissing(intent: Intent): boolean {
+  const name = intent.text.match(/order from (.+? \d+)/i)?.[1]?.toLowerCase();
+  if (!name) return false;
+  return ![...restaurants.values()].some(
+    (r) => r.is_open && r.city === intent.profile.city && r.name.toLowerCase() === name,
+  );
 }
 
 export const matchesRequest = (intent: Intent, lines: Line[]) =>

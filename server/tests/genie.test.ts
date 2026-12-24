@@ -140,6 +140,34 @@ describe("restrictions and safety", () => {
     expect(offered).toContain("add_to_cart");
   });
 
+  it("does not add a substitute for a named dish until the customer agrees", async () => {
+    const me = await customer();
+    script = [addDosa(), [{ text: "There is no paneer biryani. Shall I add a Mysore Masala Dosa?" }]];
+    const first = await me.say("order 10 paneer biryanis for the office");
+    expect(first.calls).toEqual([]);
+    expect(first.preview).toBeUndefined();
+    expect(JSON.stringify(requests.at(-1)!.contents)).toContain("ASK_FIRST");
+
+    script = [addDosa()];
+    expect((await me.say("yes, add that")).calls).toEqual(["add_to_cart", "preview_order"]);
+  });
+
+  it("does not switch restaurants without asking", async () => {
+    const me = await customer();
+    script = [addDosa(), [{ text: "I could not find Spice House 7. Shall I pick another?" }]];
+    const turn = await me.say("order from Spice House 7, whatever they recommend");
+    expect(turn.calls).toEqual([]);
+  });
+
+  it.each(["a masala dosa", "a dosa", "remove the paneer biryani and get me something else"])(
+    "adds without asking for %j",
+    async (message) => {
+      const me = await customer();
+      script = [addDosa()];
+      expect((await me.say(message)).calls).toContain("add_to_cart");
+    },
+  );
+
   it("corrects a claim of a choice that was never added", async () => {
     const me = await customer();
     script = [[{ text: "I picked Rogan Josh for you." }]];
