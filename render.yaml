@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: node
+    plan: free
+    region: singapore
+    # Dev dependencies are needed to compile TypeScript and build the web app.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      # The test database binary is not needed to build or run.
+      - key: MONGOMS_DISABLE_POSTINSTALL
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

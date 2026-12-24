@@ -46,6 +46,32 @@ export function commerceRoutes(auth: RequestHandler, rules: Rules): Router {
   router.get("/orders/:id", auth, async (req, res) => {
     res.json(await trackOrder(currentUser(req), String(req.params.id)));
   });
+  // Sends the order now and again at every status change, then closes.
+  router.get("/orders/:id/events", auth, async (req, res) => {
+    const user = currentUser(req);
+    const id = String(req.params.id);
+    let order = await trackOrder(user, id);
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      "X-Accel-Buffering": "no",
+    });
+    const send = () => res.write(`data: ${JSON.stringify(order)}\n\n`);
+    send();
+
+    const finished = () => order.status === "DELIVERED" || order.status === "CANCELLED";
+    while (!finished() && !res.destroyed) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const latest = await trackOrder(user, id).catch(() => undefined);
+      if (!latest) break;
+      if (latest.status !== order.status && !res.destroyed) {
+        order = latest;
+        send();
+      }
+    }
+    res.end();
+  });
+
   router.post("/orders/:id/cancel", auth, async (req, res) => {
     res.json(await cancelOrder(currentUser(req), String(req.params.id)));
   });

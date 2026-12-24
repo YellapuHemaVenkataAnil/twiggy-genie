@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import express, { type ErrorRequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
@@ -104,6 +106,10 @@ export function createApp(config: Config, genie: GenieDeps = genieDefaults(confi
   app.use("/api", commerceRoutes(auth, rules));
   app.all("/mcp", perMinute(600, true), mcpRoute(config.JWT_SECRET, rules));
   app.use("/api", genieRoutes(auth, perMinute(30), genie));
+
+  // The built web app, served from the same origin as the API and /mcp.
+  const webDir = fileURLToPath(new URL("../../../web/dist/", import.meta.url));
+  if (existsSync(webDir)) app.use(express.static(webDir));
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "No such route" } });

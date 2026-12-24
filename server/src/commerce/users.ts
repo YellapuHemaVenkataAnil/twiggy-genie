@@ -5,7 +5,7 @@ import { AppError } from "../errors.js";
 import { Restaurant, User, type UserRecord } from "./models.js";
 import { DIETS, normalizeAllergens, parseCity, type City } from "./vocabulary.js";
 
-const PASSWORD_ROUNDS = 12;
+const PASSWORD_ROUNDS = 10;
 export const DEFAULT_BUDGET = 500;
 
 export type UserDoc = HydratedDocument<UserRecord>;

@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    @apply bg-stone-50 text-stone-900 antialiased;
+  }
+  button {
+    @apply cursor-pointer disabled:cursor-not-allowed disabled:opacity-50;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700;
+  }
+  .btn-quiet {
+    @apply rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-stone-100;
+  }
+  .field {
+    @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-200;
+  }
+  .card {
+    @apply rounded-xl border border-stone-200 bg-white p-4 shadow-sm;
+  }
+}

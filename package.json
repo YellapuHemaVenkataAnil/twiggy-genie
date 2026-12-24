@@ -2,15 +2,21 @@
   "name": "twiggy-genie",
   "private": true,
   "type": "module",
-  "workspaces": ["server"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "db": "npm run db -w server",
     "seed": "npm run seed -w server",
     "dev": "npm run dev -w server",
-    "build": "npm run build -w server",
+    "build": "npm run build -w web && npm run build -w server",
     "start": "npm run start -w server",
-    "typecheck": "npm run typecheck -w server",
-    "test": "npm test -w server"
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "test": "npm test -w server",
+    "dev:web": "npm run dev -w web"
   }
 }
