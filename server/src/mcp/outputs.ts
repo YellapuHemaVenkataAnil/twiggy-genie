@@ -110,6 +110,7 @@ export const previewOutput = z.object({
   eta_minutes: z.number().nullable(),
   delivery_address: z.string(),
   warnings: z.array(z.string()),
+  checks: z.array(z.string()).describe("Safety rules the server verified for this exact cart"),
   requires: z
     .array(z.string())
     .describe("Flags place_order needs, each only after the user approves it"),

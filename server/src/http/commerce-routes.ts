@@ -5,10 +5,46 @@ import { getMenu, searchRestaurants } from "../commerce/catalog.js";
 import type { Rules } from "../commerce/delivery.js";
 import { addToCartInput, placeOrderInput, searchInput } from "../commerce/inputs.js";
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "../commerce/orders.js";
+import { addToGroup, closeGroup, groupItemInput, hostGroup, removeFromGroup, startGroup, viewGroup } from "../commerce/groups.js";
+import type { WeatherSource } from "../commerce/moment.js";
+import { suggestions } from "../commerce/suggest.js";
 import { usualOrder } from "../commerce/usual.js";
 
-export function commerceRoutes(auth: RequestHandler, rules: Rules): Router {
+export interface CommerceDeps {
+  weather?: WeatherSource;
+  /** Limits for the group link, which works without signing in. */
+  limits: { read: RequestHandler; write: RequestHandler };
+}
+
+export function commerceRoutes(auth: RequestHandler, rules: Rules, { weather, limits }: CommerceDeps): Router {
   const router = Router();
+
+  router.get("/suggestions", auth, async (req, res) => {
+    res.json(await suggestions(currentUser(req), rules, weather));
+  });
+
+  // The host's side needs an account.
+  router.get("/group", auth, async (req, res) => {
+    res.json(await hostGroup(currentUser(req)));
+  });
+  router.post("/group", auth, async (req, res) => {
+    res.status(201).json(await startGroup(currentUser(req)));
+  });
+  router.delete("/group", auth, async (req, res) => {
+    await closeGroup(currentUser(req));
+    res.status(204).end();
+  });
+  // The friends' side needs only the link.
+  router.get("/groups/:code", limits.read, async (req, res) => {
+    res.json(await viewGroup(String(req.params.code), rules));
+  });
+  router.post("/groups/:code/items", limits.write, async (req, res) => {
+    res.status(201).json(await addToGroup(String(req.params.code), rules, groupItemInput.parse(req.body)));
+  });
+  router.delete("/groups/:code/items/:item", limits.write, async (req, res) => {
+    await removeFromGroup(String(req.params.code), rules, String(req.params.item));
+    res.status(204).end();
+  });
 
   router.get("/restaurants", auth, async (req, res) => {
     // A query string gives "a,b" where JSON would give ["a","b"].

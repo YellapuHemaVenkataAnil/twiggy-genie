@@ -35,6 +35,8 @@ export interface Preview {
   eta_minutes: number | null;
   delivery_address: string;
   warnings: string[];
+  /** Absent on previews saved before this was added. */
+  checks?: string[];
   requires: string[];
 }
 

@@ -25,6 +25,11 @@ export function PreviewCard({ preview, onAnswer }: Props) {
       <p className="text-stone-600">
         About {preview.eta_minutes} min to {preview.delivery_address}
       </p>
+      {preview.checks && (
+        <ul className="mt-2 text-xs text-green-800" aria-label="Checked by Twiggy">
+          {preview.checks.map((check) => <li key={check}>✓ {check}</li>)}
+        </ul>
+      )}
       {preview.warnings.map((warning) => (
         <p key={warning} className="mt-1 text-amber-700">⚠ {warning}</p>
       ))}

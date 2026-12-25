@@ -17,6 +17,7 @@ export const config: Config = {
   JWT_SECRET: "test-secret-that-is-at-least-32-characters",
   ENFORCE_OPEN_HOURS: false,
   ORDER_STEP_SECONDS: 20,
+  WEATHER: false,
   GEMINI_MODEL: "unused",
   GEMINI_FALLBACK_MODEL: "unused",
 };

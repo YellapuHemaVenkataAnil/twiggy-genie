@@ -7,6 +7,7 @@ const conversationSchema = new Schema(
     // The preview awaiting the customer's yes, and restrictions they have stated.
     pending: { type: Schema.Types.Mixed, default: null },
     stated: { type: Schema.Types.Mixed, default: null },
+    language: { type: String, enum: ["en", "hi"], default: "en" },
     // Set while a turn runs, so two messages cannot interleave.
     lockedUntil: { type: Date, default: null },
   },

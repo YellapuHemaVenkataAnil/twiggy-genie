@@ -3,10 +3,11 @@ import mongoose, { type HydratedDocument } from "mongoose";
 import type { z } from "zod";
 import { AppError } from "../errors.js";
 import { priceCart } from "./cart.js";
+import { constraintsFor } from "./catalog.js";
 import type { Rules } from "./delivery.js";
 import { HIGH_VALUE_LIMIT } from "./guardrails.js";
 import type { placeOrderInput } from "./inputs.js";
-import { Cart, Order, OrderConfirmation, type OrderRecord } from "./models.js";
+import { Cart, GroupOrder, Order, OrderConfirmation, type OrderRecord } from "./models.js";
 import { CANCELLABLE } from "./status.js";
 import type { UserDoc } from "./users.js";
 
@@ -46,6 +47,21 @@ export async function previewOrder(user: UserDoc, rules: Rules) {
   if (cart.total > user.budget) requires.push("confirm_over_budget");
   if (unverified.length > 0) requires.push("confirm_unverified_allergens");
 
+  // What code has just verified, so the customer can see it rather than trust a sentence from a model.
+  const { diets, allergens } = constraintsFor(user, {
+    diets: cartDoc?.constraints.diets,
+    allergens: cartDoc?.constraints.allergens,
+  });
+  const strict = [...new Set(diets)].filter((diet) => diet !== "nonveg");
+  const checks = [
+    ...strict.map((diet) => `Every dish fits a ${diet} diet`),
+    ...(allergens.length > 0
+      ? [`No dish lists ${[...new Set(allergens)].map((a) => a.replace("_", " ")).join(", ")}`]
+      : []),
+    ...(cart.max_total !== null ? [`Within your ₹${cart.max_total} limit`] : []),
+    `${cart.restaurant_name} is open`,
+  ];
+
   // Only the newest preview can be used.
   await OrderConfirmation.deleteMany({ userId: user._id, usedAt: null });
   const confirmation = await OrderConfirmation.create({
@@ -66,6 +82,7 @@ export async function previewOrder(user: UserDoc, rules: Rules) {
     eta_minutes: cart.eta_minutes,
     delivery_address: user.address,
     warnings: cart.warnings,
+    checks,
     requires,
   };
 }
@@ -150,6 +167,7 @@ export async function placeOrder(
       ],
       { session },
     );
+    await GroupOrder.updateMany({ hostId: user._id, open: true }, { open: false }, { session });
     placed = order;
   });
   return publicOrder(placed!);

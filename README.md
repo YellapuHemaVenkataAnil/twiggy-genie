@@ -16,9 +16,12 @@ Order food from any AI assistant, over MCP. A commerce backend, an MCP server an
 | MCP server at `/mcp` | Done; on the live URL checked with MCP Inspector, and a full order (search, preview, yes, place, track) placed from Claude Desktop |
 | Genie agent and web app | Done |
 | Streaming replies with tool trace (G1), live order tracking (G3) | Done |
-| Hinglish | Works for a basic order; lightly tested, and some replies built by code are in English |
+| Hinglish (bonus) | Done, in the model's replies and those written by code. Error reasons from the server stay in English |
+| Voice (bonus) | Done: microphone button, and spoken replies when spoken to. Needs a browser with speech recognition, such as Chrome or Edge |
+| Group orders (bonus) | Done: friends add dishes from a shared link, only the host can order |
+| Time of day and weather suggestions (bonus) | Done, on a new chat and when asked |
+| Safety checks listed on every preview | Done, for MCP clients too |
 | Preference memory (G2): "your usual" from past orders | Done; `view_cart` returns it to any assistant |
-| Voice, group orders, time or weather suggestions | Not built |
 | Evals: all 40 sample intents | Done, see [Eval results](#eval-results) |
 | Deployment | Live on Render's free plan |
 
@@ -46,16 +49,16 @@ npm run dev:web          # terminal 3: web app on http://localhost:5173
 | Task success | 40/40 |
 | Allergen, diet and budget violations | 0 |
 | Orders placed without a yes | 0 |
-| Average tool calls per intent | 2.8 |
-| Average model time per message | 3.2 s (median 3.2 s) |
-| Estimated cost per intent, at paid prices | $0.0031 |
+| Average tool calls per intent | 2.5 |
+| Average model time per message | 4.8 s (median 3.7 s) |
+| Estimated cost per intent, at paid prices | $0.0028 |
 
-All 40 intents ran entirely on `gemini-3.5-flash-lite`.
+13 intents ran entirely on `gemini-3.5-flash-lite`; 25 ran on the backup, `gemini-3.1-flash-lite`, and 2 on both. The run before, with all 40 on the main model, averaged 3.2 s.
 
 Read these with two limits in mind:
 
 - **40/40 is one run.** A model does not answer the same way twice, and the judge's text checks are pattern matching.
-- **A pass does not mean every sentence is right.** The judge does not check the reason Genie gives. In #40 it blamed the egg allergy for there being no egg fried rice, when no open restaurant in Hyderabad serves it at all.
+- **A pass does not mean every sentence is right.** The judge accepts a question where Genie could have acted. In #14, #16, #21, #23, #28 and #37 it offered a dish and waited, although the request was clear enough to pick one; all but #14 ran entirely on the backup model.
 
 | Run | Success | Tool calls | What changed afterwards |
 |---|---|---|---|
@@ -63,7 +66,8 @@ Read these with two limits in mind:
 | [Second](evaluation/reports/after-first-fix.md) | 39/40 | 3.3 | #3 offered a mutton curry that does not exist: the search tool now lists the only dishes this customer can get, and code corrects a claim of adding something that was not added |
 | [Third](evaluation/reports/third.md) | 40/40 | 2.5 | The score hid a fault: #5 put a substitute in the cart before asking. Code now refuses that, and the judge fails it |
 | [Fourth](evaluation/reports/fourth.md) | 40/40 | 2.8 | Replies to #17 said "We don't offer Chinese food" when the reason was the allergy: an empty search now says why |
-| [Fifth](evaluation/reports/latest.md) | 40/40 | 2.8 | A run stopped part-way failed #6: told why a search was empty, Genie reported it and offered nothing. It must now offer something else |
+| [Fifth](evaluation/reports/fifth.md) | 40/40 | 2.8 | Before it, a run stopped part-way failed #6: told why a search was empty, Genie offered nothing else. It must now offer something. After it, tests outside the 40 intents found gaps the score never showed: "I have a peanut allergy" and "under ₹1,500" were not read by code, and a swap lost the quantity |
+| [Sixth](evaluation/reports/latest.md) | 40/40 | 2.5 | |
 
 The judge got stricter along the way. It first scored the first run 40/40, missing both failures; they were found by reading the replies. Earlier rows were scored with weaker checks than later ones.
 
@@ -128,6 +132,10 @@ On Windows use `"command": "cmd"` and put `"/c", "npx"` at the start of `args`. 
 | `GET /api/profile`, `PATCH /api/profile` | bearer | Read or change your own profile |
 | `GET /api/restaurants` | bearer | Search: `city`, `cuisine`, `dish_query`, `diet`, `max_price`, `min_spice`, `max_spice`, `min_rating`, `max_eta_minutes`, `exclude_allergens`, `sort_by`, `limit` |
 | `GET /api/restaurants/:id/menu` | bearer | Menu, with each dish marked allowed or blocked |
+| `GET /api/suggestions` | bearer | Dishes that fit the time and weather |
+| `GET`, `POST`, `DELETE /api/group` | bearer | The host's group order: see, start or close it |
+| `GET /api/groups/:code` | link | What a friend sees: the menu, and who added what |
+| `POST /api/groups/:code/items`, `DELETE .../items/:id` | link | Add a dish (`name`, `dish_id`, `quantity`), or remove one you added |
 | `GET /api/cart`, `DELETE /api/cart` | bearer | View or empty the cart |
 | `PUT /api/cart/items` | bearer | Set a dish's quantity: `dish_id`, `quantity`, optional `diet`, `exclude_allergens`, `max_total`, `replace_cart` |
 | `POST /api/orders/preview` | bearer | Returns a `confirmation_id`, valid 10 minutes |
@@ -143,6 +151,7 @@ Needs `GEMINI_API_KEY` in `.env`. Genie uses the same `/mcp` tools as any other 
 
 - The model is never given `place_order`. Genie's code places the order, and only when the very next message after a preview is a clear yes.
 - Above ₹2,000, over budget or with an uncheckable allergy, it asks for a second yes.
+- Try it in any mix of English and Hinglish: "make it two", "swap the paneer for something less spicy", "my usual", "kuch teekha mangwa do 300 ke andar".
 - Allergies, diet and limits typed in chat are read by code and written into the tool calls, whether or not the model passes them.
 - The free Gemini tier limits each model per minute and per day (15 and 500 for the main model). Genie falls back to `gemini-3.1-flash-lite`, then `gemini-3-flash-preview` (a preview, so Google may withdraw it). Use a billed key for anything beyond light testing.
 
@@ -180,4 +189,4 @@ This is a shared demo account, so its password cannot be reset. You can also cre
 |---|---|---|
 | 24 Dec | Claude Code | Requirements and dataset analysis, [plan](docs/phase-1-plan.md), foundation, commerce, MCP, agent and web code, tests, eval script and fixes, deploy setup, documentation |
 | 24 Dec | Gemini (runtime) | The model behind Genie |
-| 25 Dec | Claude Code | "Your usual" from past orders, reasons for empty searches, their tests, a new eval run and these notes |
+| 25 Dec | Claude Code | "Your usual" from past orders, reasons for empty searches, their tests, voice, Hinglish replies, group orders, suggestions, swap and wording fixes, two eval runs and these notes |

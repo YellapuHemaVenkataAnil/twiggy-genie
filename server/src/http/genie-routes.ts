@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { currentUser } from "../auth/tokens.js";
 import { AppError } from "../errors.js";
+import { describeMoment, periodAt, type WeatherSource } from "../commerce/moment.js";
 import { runTurn, type TurnEvent } from "../genie/agent.js";
 import type { Llm } from "../genie/llm.js";
 import { Conversation, Message } from "../genie/models.js";
@@ -15,6 +16,7 @@ const chatInput = z.object({
 export interface GenieDeps {
   llm?: Llm;
   mcpUrl: () => string;
+  weather?: WeatherSource;
 }
 
 export function genieRoutes(auth: RequestHandler, limit: RequestHandler, deps: GenieDeps): Router {
@@ -40,8 +42,10 @@ export function genieRoutes(auth: RequestHandler, limit: RequestHandler, deps: G
     };
 
     try {
+      const user = currentUser(req);
       const result = await runTurn({
-        user: currentUser(req),
+        user,
+        moment: describeMoment(user.city, periodAt(new Date()), await deps.weather?.(user.city)),
         token: req.headers.authorization!.split(/\s+/)[1]!,
         mcpUrl: deps.mcpUrl(),
         llm,

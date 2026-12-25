@@ -4,7 +4,9 @@ import type { ToolCall, Turn } from "../types";
 import { OrderTracker } from "./OrderTracker";
 import { PreviewCard } from "./PreviewCard";
 import { SearchResults } from "./SearchResults";
+import { Suggestions } from "./Suggestions";
 import { ToolTrace } from "./ToolTrace";
+import { canListen, speak, stopSpeaking, useVoice } from "../voice";
 
 const EXAMPLES = [
   "Something spicy under ₹300 in 30 minutes, no peanuts",
@@ -33,6 +35,8 @@ export function Chat({ conversationId, onConversation, onCartChange, onAdd }: Pr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [usual, setUsual] = useState<string>();
+  // Spoken to, Genie speaks back.
+  const voice = useVoice((text) => send(text, true), setError);
   const current = useRef(conversationId);
   const end = useRef<HTMLDivElement>(null);
 
@@ -59,13 +63,15 @@ export function Chat({ conversationId, onConversation, onCartChange, onAdd }: Pr
   // Braces matter: newer browsers return a promise here, which React would call as a cleanup.
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [turns]);
+  }, [turns, busy]);
 
   const change = (update: (turn: Turn) => Turn) =>
     setTurns((all) => [...all.slice(0, -1), update(all[all.length - 1]!)]);
 
-  async function send(message: string) {
+  async function send(message: string, aloud = false) {
     if (busy || !message.trim()) return;
+    stopSpeaking();
+    let reply = "";
     setBusy(true);
     setError("");
     setDraft("");
@@ -76,6 +82,7 @@ export function Chat({ conversationId, onConversation, onCartChange, onAdd }: Pr
           current.current = event.conversation_id;
           onConversation(event.conversation_id);
         } else if (event.type === "text") {
+          reply += event.delta;
           change((t) => ({ ...t, reply: t.reply + event.delta }));
         } else if (event.type === "tool_call") {
           change((t) => ({ ...t, tools: [...t.tools, { id: event.id, name: event.name, args: event.args }] }));
@@ -91,6 +98,7 @@ export function Chat({ conversationId, onConversation, onCartChange, onAdd }: Pr
           setError(event.message);
         }
       });
+      if (aloud) speak(reply);
     } catch (problem) {
       setError(problem instanceof ApiError ? problem.message : "Connection lost. Please try again.");
     } finally {
@@ -124,6 +132,7 @@ export function Chat({ conversationId, onConversation, onCartChange, onAdd }: Pr
                 <button key={example} className="btn-quiet" onClick={() => send(example)}>{example}</button>
               ))}
             </div>
+            <Suggestions onPick={(message) => send(message)} />
           </div>
         )}
         {turns.map((turn, i) => {
@@ -155,13 +164,26 @@ export function Chat({ conversationId, onConversation, onCartChange, onAdd }: Pr
       <form onSubmit={submit} className="flex gap-2 border-t border-stone-200 bg-white p-3">
         <input
           className="field"
-          value={draft}
+          value={voice.listening ? voice.partial : draft}
+          readOnly={voice.listening}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Ask Genie for food…"
+          placeholder={voice.listening ? "Listening…" : "Ask Genie for food…"}
           aria-label="Message Genie"
           maxLength={1000}
         />
-        <button className="btn" disabled={busy || !draft.trim()}>Send</button>
+        {canListen && (
+          <button
+            type="button"
+            className={voice.listening ? "btn animate-pulse" : "btn-quiet"}
+            disabled={busy}
+            aria-label={voice.listening ? "Stop listening" : "Speak to Genie"}
+            aria-pressed={voice.listening}
+            onClick={voice.toggle}
+          >
+            🎤
+          </button>
+        )}
+        <button className="btn" disabled={busy || voice.listening || !draft.trim()}>Send</button>
       </form>
     </section>
   );

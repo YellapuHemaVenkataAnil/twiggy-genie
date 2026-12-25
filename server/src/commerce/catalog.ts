@@ -170,11 +170,16 @@ async function whyNothing(
   return `${city} has ${what} dishes that are safe for this customer, but none ${missed}`;
 }
 
-export async function getMenu(user: UserDoc, rules: Rules, restaurantId: string) {
+export async function getMenu(
+  user: UserDoc,
+  rules: Rules,
+  restaurantId: string,
+  stated?: Parameters<typeof constraintsFor>[1],
+) {
   const restaurant = await Restaurant.findById(restaurantId).lean();
   if (!restaurant) throw new AppError(404, "RESTAURANT_NOT_FOUND", "No such restaurant");
 
-  const constraints = constraintsFor(user);
+  const constraints = constraintsFor(user, stated);
   const dishes = await Dish.find({ restaurantId: restaurant._id }).sort({ _id: 1 }).lean();
   return {
     restaurant_id: restaurant._id,

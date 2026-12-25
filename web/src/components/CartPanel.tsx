@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import type { Cart, Order, Preview } from "../types";
+import { GroupPanel } from "./GroupPanel";
 import { PreviewCard } from "./PreviewCard";
 
 interface Props {
@@ -90,6 +91,7 @@ export function CartPanel({ cart, onChange, onOrdered }: Props) {
           )}
         </>
       )}
+      <GroupPanel hasItems={Boolean(cart?.items.length)} onChange={onChange} />
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     </div>
   );

@@ -102,11 +102,27 @@ export async function clearCart(user: UserDoc): Promise<void> {
   await Cart.deleteOne({ userId: user._id });
 }
 
-async function applyChange(user: UserDoc, rules: Rules, input: z.infer<typeof addToCartInput>) {
+/** A change relative to what is in the cart now, allowed only while it holds this restaurant. */
+interface Relative {
+  restaurantId: string;
+  delta: number;
+}
+const MAX_QUANTITY = 50;
+
+async function applyChange(user: UserDoc, rules: Rules, input: z.infer<typeof addToCartInput>, by?: Relative) {
   const dish = await Dish.findById(input.dish_id).lean();
   if (!dish) throw new AppError(404, "DISH_NOT_FOUND", "No such dish");
 
   const cart = (await Cart.findOne({ userId: user._id })) ?? new Cart({ userId: user._id });
+  let { quantity } = input;
+  if (by) {
+    if (cart.restaurantId !== by.restaurantId) {
+      throw new AppError(409, "GROUP_CLOSED", "The host is not ordering from this restaurant any more");
+    }
+    if (dish.restaurantId !== by.restaurantId) throw new AppError(404, "DISH_NOT_FOUND", "No such dish");
+    quantity = Math.max(0, (cart.items.find((i) => i.dishId === dish._id)?.quantity ?? 0) + by.delta);
+    if (quantity > MAX_QUANTITY) throw new AppError(422, "TOO_MANY", `At most ${MAX_QUANTITY} of one dish`);
+  }
   const notes: string[] = [];
 
   // Constraints stated in chat are saved first, so they hold even if this add is refused.
@@ -135,7 +151,7 @@ async function applyChange(user: UserDoc, rules: Rules, input: z.infer<typeof ad
   };
 
   const line = cart.items.find((i) => i.dishId === dish._id);
-  if (input.quantity === 0) {
+  if (quantity === 0) {
     removeLine(cart, dish._id);
   } else {
     const [reason] = blockReasons(dish, constraints);
@@ -161,7 +177,7 @@ async function applyChange(user: UserDoc, rules: Rules, input: z.infer<typeof ad
     // A stated limit is hard: refuse anything that would push the total past it.
     // Checked before emptying the cart, so a refusal never destroys the old one.
     const before = otherRestaurant ? 0 : (await priceCart(user, rules, cart)).total;
-    const after = before + dish.price * (input.quantity - (line?.quantity ?? 0));
+    const after = before + dish.price * (quantity - (line?.quantity ?? 0));
     const limit = cart.constraints.maxTotal;
     if (limit != null && after > limit && after > before) {
       await refuse(422, "BUDGET_EXCEEDED", `That makes ₹${after}, over your limit of ₹${limit}`);
@@ -172,8 +188,8 @@ async function applyChange(user: UserDoc, rules: Rules, input: z.infer<typeof ad
       notes.push("Emptied the previous restaurant's dishes");
     }
     cart.restaurantId = dish.restaurantId;
-    if (line) line.quantity = input.quantity;
-    else cart.items.push({ dishId: dish._id, quantity: input.quantity });
+    if (line) line.quantity = quantity;
+    else cart.items.push({ dishId: dish._id, quantity });
   }
 
   if (cart.items.length === 0) cart.restaurantId = undefined;
@@ -183,11 +199,19 @@ async function applyChange(user: UserDoc, rules: Rules, input: z.infer<typeof ad
   return { ...view, warnings: [...notes, ...view.warnings] };
 }
 
-/** Sets one dish's quantity. Retries if a parallel call changed the cart first. */
-export async function setCartItem(user: UserDoc, rules: Rules, input: z.infer<typeof addToCartInput>) {
+/** Sets one dish's quantity. */
+export const setCartItem = (user: UserDoc, rules: Rules, input: z.infer<typeof addToCartInput>) =>
+  changeCart(user, rules, input);
+
+/** Adds to or takes from a dish's quantity, so friends adding at the same time all count. */
+export const changeCartBy = (user: UserDoc, rules: Rules, restaurantId: string, dishId: string, delta: number) =>
+  changeCart(user, rules, { dish_id: dishId, quantity: 0 }, { restaurantId, delta });
+
+/** Retries if a parallel call changed the cart first. */
+async function changeCart(user: UserDoc, rules: Rules, input: z.infer<typeof addToCartInput>, by?: Relative) {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await applyChange(user, rules, input);
+      return await applyChange(user, rules, input, by);
     } catch (error) {
       const { name, code } = error as { name?: string; code?: unknown };
       const raced = name === "VersionError" || name === "DocumentNotFoundError" || code === 11000;

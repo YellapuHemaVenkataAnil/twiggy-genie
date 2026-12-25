@@ -1,7 +1,7 @@
 /** The agent loop with a scripted model: what code guarantees, whatever a model says. */
 import type { Part } from "@google/genai";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { Order } from "../src/commerce/models.js";
+import { Dish, Order } from "../src/commerce/models.js";
 import type { Llm, LlmRequest } from "../src/genie/llm.js";
 import { bearer, startTestApp } from "./helpers.js";
 
@@ -238,5 +238,67 @@ describe("restrictions and safety", () => {
     await app.api.get(`/api/conversations/${me.conversation()}`).set(other.auth).expect(404);
     await app.api.post("/api/chat").set(other.auth).send({ message: "hi", conversation_id: me.conversation() }).expect(404);
     expect((await app.api.get("/api/conversations").set(other.auth)).body).toEqual([]);
+  });
+});
+
+describe("swaps", () => {
+  const kadai = (quantity: number) => call("add_to_cart", { dish_id: hot, quantity });
+  let hot = "";
+  let mild = "";
+  beforeAll(async () => {
+    const dishes = await Dish.find({ restaurantId: "R001", vegType: "veg" }).sort({ spiceLevel: 1 }).lean();
+    mild = dishes[0]!._id;
+    hot = dishes.at(-1)!._id;
+  });
+
+  async function twoInCart() {
+    const me = await customer({ budget: 5000 });
+    script = [[kadai(1)]];
+    await me.say("something spicy");
+    script = [[kadai(2)]];
+    expect((await me.say("make it two")).preview.items[0].quantity).toBe(2);
+    return me;
+  }
+
+  it("keeps the quantity when the model forgets it", async () => {
+    const me = await twoInCart();
+    script = [[kadai(0)], [call("add_to_cart", { dish_id: mild, quantity: 1 })]];
+    const { preview } = await me.say("swap it for something less spicy");
+    expect(preview.items).toEqual([expect.objectContaining({ dish_id: mild, quantity: 2 })]);
+  });
+
+  it("removes the old dish when the model only adds the new one", async () => {
+    const me = await twoInCart();
+    script = [[call("add_to_cart", { dish_id: mild, quantity: 1 })]];
+    const { preview } = await me.say("swap it for something less spicy");
+    expect(preview.items).toEqual([expect.objectContaining({ dish_id: mild, quantity: 2 })]);
+  });
+
+  it("uses the customer's own number when they give one", async () => {
+    const me = await twoInCart();
+    script = [[kadai(0), call("add_to_cart", { dish_id: mild, quantity: 1 })]];
+    expect((await me.say("replace it with one mild dish")).preview.items[0].quantity).toBe(1);
+  });
+
+  it("refuses a dish that is not milder", async () => {
+    const me = await customer({ budget: 5000 });
+    script = [[call("add_to_cart", { dish_id: mild, quantity: 1 })]];
+    await me.say("something light");
+    script = [[call("add_to_cart", { dish_id: hot, quantity: 1 })]];
+    const turn = await me.say("swap it for something less spicy");
+    expect(turn.calls).toEqual([]);
+    expect(JSON.stringify(requests.at(-1)!.contents)).toContain("NOT_WHAT_WAS_ASKED");
+  });
+});
+
+describe("Hinglish", () => {
+  it("answers in Hinglish through to the order, extra approval included", async () => {
+    const me = await customer({ budget: 300 });
+    script = [addDosa()];
+    expect((await me.say("kuch teekha mangwa do")).text).toContain("**haan** boliye");
+    expect((await me.say("haan")).text).toContain("ek baar phir **haan**");
+    const last = await me.say("haan");
+    expect(last.order.status).toBe("PLACED");
+    expect(last.text).toContain("order ho gaya");
   });
 });

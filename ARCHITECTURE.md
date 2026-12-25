@@ -6,6 +6,7 @@
 flowchart LR
   EXT[Claude, Cursor, MCP Inspector]
   WEB[React app]
+  FRIEND[Friend with a group link]
   subgraph SVC[One Node.js service]
     REST["REST /api"]
     MCP["MCP /mcp"]
@@ -17,6 +18,7 @@ flowchart LR
   LLM[Gemini]
   EXT -->|Streamable HTTP, bearer token| MCP
   WEB -->|JSON and SSE| REST
+  FRIEND -->|add dishes only| REST
   REST -->|chat| GEN
   GEN -->|MCP client, the customer's token| MCP
   GEN <--> LLM
@@ -44,6 +46,7 @@ erDiagram
   USER ||--o{ CONFIRMATION : owns
   USER ||--o{ CONVERSATION : has
   CONVERSATION ||--o{ MESSAGE : contains
+  USER ||--o{ GROUPORDER : hosts
   RESTAURANT ||--o{ DISH : serves
   CONFIRMATION ||--o| ORDER : "used by"
 ```
@@ -54,6 +57,7 @@ erDiagram
 | restaurants, dishes | the dataset, keeping its ids (R001, D0001) | city, restaurant, price |
 | carts | one restaurant, lines, restrictions stated while ordering | one per user; version checked on save |
 | orderconfirmations | owner, snapshot fingerprint, required approvals, expiry | used once |
+| grouporders | link code, host, restaurant, who added what, expiry | one open link per host |
 | orders | price snapshot, address, status history | unique confirmation id |
 | conversations, messages | pending preview, stated restrictions; one document per turn | owner checked on every read |
 
@@ -98,6 +102,14 @@ sequenceDiagram
 
 **Your usual.** `commerce/usual.ts` picks the basket the customer has ordered most often (the latest wins a tie) from their last 50 orders, skipping cancelled ones and any that is now closed, out of stock or unsafe for the profile. It is returned by `view_cart`, so outside assistants get it too and the eight tool names stay as specified. Genie adds it through `add_to_cart`, so every guardrail and the yes still apply.
 
+**Swaps.** "Swap the paneer for something less spicy" is checked by `genie/swap.ts`: the new dish must really be milder (or cheaper), it takes over the old quantity unless the customer gives one, and the old dish is removed even if the model forgets.
+
+**Language.** Replies written by code come in English or Hinglish (`genie/replies.ts`), following the customer's last full message.
+
+**Voice.** The browser turns speech into text and reads replies aloud. The server sees an ordinary message, so a spoken "haan" passes the same consent check as a typed one. Genie stops talking before the microphone opens, so it cannot hear itself say "yes".
+
+**Time and weather.** `commerce/suggest.ts` picks up to three dishes for the time of day and weather, all safe, open and within budget. Weather comes from Open-Meteo, is cached for 30 minutes, and is asked for by city centre, never by customer. Without it, only the time is used.
+
 **Empty searches.** A search with no results returns `no_match_reason`: nothing of that kind in the city, none safe for this customer, or none within the price or time limit. Without it the model guessed, and told a customer with a soy allergy that there was no Chinese food.
 
 ## Why the confirmation id lives in code
@@ -132,6 +144,15 @@ An id proves a preview happened, not that a person agreed. Genie therefore withh
 | Endless searching | At most 4 look-ups per message, and the last step has no tools |
 | Model quota | Falls back to the next of three models; one at its daily limit is rested for an hour |
 | Abuse | Rate limits on token, login, password reset, chat and `/mcp` |
+
+## Group orders
+
+The host shares a link with a random 128-bit code. Friends need no account. The code grants two things: adding dishes from that one restaurant, and removing a line the same friend added.
+
+- Friends' dishes go through the same cart function as any other, so the host's allergy, diet and spending rules hold. Friends are told only that a dish does not suit the order.
+- A friend's dish changes the cart fingerprint, so an open preview stops being valid and the host sees a new total before saying yes.
+- Ordering closes the link inside the same transaction. A link lasts 2 hours and holds 30 lines.
+- Friends' names are limited to letters, numbers and simple punctuation, and never reach a model.
 
 ## Order lifecycle
 

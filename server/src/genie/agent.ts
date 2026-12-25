@@ -14,7 +14,9 @@ import type { Llm } from "./llm.js";
 import { openTools, type ToolOutcome, type Tools } from "./mcp-client.js";
 import { Conversation, Message } from "./models.js";
 import { systemPrompt } from "./prompt.js";
+import { languageOf, repliesIn, type Language } from "./replies.js";
 import { readAsked, substitutes } from "./substitution.js";
+import { failsSwap, readSwap } from "./swap.js";
 
 const MAX_STEPS = 8;
 /** After this many look-ups in one message, the model must use what it has. */
@@ -46,6 +48,8 @@ export interface TurnInput {
   token: string;
   mcpUrl: string;
   llm: Llm;
+  /** Time of day and weather, in words. */
+  moment?: string;
   message: string;
   conversationId?: string;
   emit: (event: TurnEvent) => void;
@@ -55,6 +59,7 @@ interface TurnState {
   input: TurnInput;
   tools: Tools;
   stated: Stated;
+  language: Language;
   reply: string;
   toolCalls: { name: string; args: unknown; ok: boolean; data: unknown }[];
   preview: Record<string, any> | null;
@@ -88,10 +93,7 @@ async function makePreview(state: TurnState): Promise<ToolOutcome> {
 /** The customer's answer to a preview. No model is involved, so none can be talked into ordering. */
 async function answerPreview(state: TurnState, pending: Pending): Promise<Pending | null> {
   if (pending.requires.length > 0 && !pending.askedAgain) {
-    say(
-      state,
-      `Before I place it: ${pending.warnings.join(". ")}. Reply **yes** once more to approve this.`,
-    );
+    say(state, repliesIn(state.language).again(pending));
     return { ...pending, askedAgain: true };
   }
 
@@ -101,10 +103,7 @@ async function answerPreview(state: TurnState, pending: Pending): Promise<Pendin
   });
   if (outcome.ok) {
     const order = outcome.data;
-    say(
-      state,
-      `Ordered from ${order.restaurant_name} for ₹${order.total}. Estimated arrival in ${order.eta_minutes} minutes.`,
-    );
+    say(state, repliesIn(state.language).ordered(order.restaurant_name, order.total, order.eta_minutes));
     state.input.emit({ type: "order", order });
     // The next order starts without this one's spending limit.
     state.stated = { ...state.stated, maxTotal: undefined };
@@ -113,12 +112,12 @@ async function answerPreview(state: TurnState, pending: Pending): Promise<Pendin
 
   const { code, message } = outcome.data.error;
   if (code === "CART_CHANGED" || code === "CONFIRMATION_EXPIRED" || code === "CONFIRMATION_INVALID") {
-    say(state, "I did not order: the preview is out of date. Here is a fresh one.");
+    say(state, repliesIn(state.language).outdated);
     const fresh = await makePreview(state);
     if (!fresh.ok) say(state, ` ${fresh.data.error.message}.`);
     return null; // finishTurn records the new preview as pending.
   }
-  say(state, `I could not place the order. ${message}.`);
+  say(state, repliesIn(state.language).failed(message));
   return null;
 }
 
@@ -128,12 +127,8 @@ async function showCart(state: TurnState, pending: Pending): Promise<Pending> {
   const lines = (cart.items as { name: string; quantity: number; price: number }[])
     .map((i) => `${i.quantity} × ${i.name} (₹${i.price * i.quantity})`)
     .join(", ");
-  say(
-    state,
-    lines
-      ? `In your cart from ${cart.restaurant_name}: ${lines}. Total ₹${cart.total}. Reply **yes** to place this order.`
-      : "Your cart is empty.",
-  );
+  const words = repliesIn(state.language);
+  say(state, lines ? words.cart(cart.restaurant_name, lines, cart.total) : words.empty);
   // If the cart changed elsewhere since the preview, placing the order refuses and shows a new one.
   return pending;
 }
@@ -153,11 +148,22 @@ async function converse(state: TurnState, history: Content[]): Promise<void> {
     restaurant: cart.data.restaurant_name,
     items: cart.data.items,
     total: cart.data.total,
-  }, cart.data.usual);
+  }, cart.data.usual, state.input.moment);
 
   const asked = await readAsked(message);
   // Changing the quantity of something already chosen is never a substitute.
-  const inCart = new Set((cart.data.items as { dish_id: string }[]).map((i) => i.dish_id));
+  const before = cart.data.items as { dish_id: string; quantity: number }[];
+  const inCart = new Set(before.map((i) => i.dish_id));
+
+  const swap = readSwap(message);
+  const removed = new Set<unknown>();
+  let swappedIn = false;
+  /** The line a swap replaces: the one removed, or the only one there is. */
+  const swappedOut = () => {
+    const gone = before.filter((i) => removed.has(i.dish_id));
+    if (gone.length > 0) return gone.length === 1 ? gone[0] : undefined;
+    return before.length === 1 ? before[0] : undefined;
+  };
 
   let cartChanged = false;
   let lookups = 0;
@@ -193,6 +199,10 @@ async function converse(state: TurnState, history: Content[]): Promise<void> {
       continue;
     }
 
+    // The model may add the new dish before it removes the old one.
+    for (const { name, args } of calls) {
+      if (name === "add_to_cart" && args?.quantity === 0) removed.add(args.dish_id);
+    }
     const responses: Part[] = [];
     for (const call of calls) {
       const name = call.name ?? "";
@@ -207,15 +217,20 @@ async function converse(state: TurnState, history: Content[]): Promise<void> {
         };
       } else {
         const args = enforceStated(name, call.args ?? {}, state.stated, user.budget);
-        const swap =
-          name === "add_to_cart" && args.quantity !== 0 && !inCart.has(args.dish_id as string)
-            ? await substitutes(asked, args.dish_id)
-            : null;
-        if (swap) {
+        const isNew = name === "add_to_cart" && args.quantity !== 0 && !inCart.has(args.dish_id as string);
+        const old = isNew && swap && !swappedIn ? swappedOut() : undefined;
+        const substitute = isNew ? await substitutes(asked, args.dish_id) : null;
+        const unfit = old && swap ? await failsSwap(swap, old.dish_id, args.dish_id) : null;
+        if (substitute) {
           const advice = "Do not add it. Say what is not available, offer this by name and ask if they want it";
-          outcome = { ok: false, data: { error: { code: "ASK_FIRST", message: `${swap}. ${advice}` } } };
+          outcome = { ok: false, data: { error: { code: "ASK_FIRST", message: `${substitute}. ${advice}` } } };
+        } else if (unfit) {
+          outcome = { ok: false, data: { error: { code: "NOT_WHAT_WAS_ASKED", message: `${unfit}. Pick another dish` } } };
         } else {
+          // "Make it two", then "swap it": the new dish is for two as well.
+          if (old && swap?.keepQuantity && args.quantity === 1) args.quantity = old.quantity;
           outcome = name === "preview_order" ? await makePreview(state) : await useTool(state, name, args);
+          if (old && outcome.ok) swappedIn = true;
         }
       }
       if (name === "add_to_cart" && outcome.data.error?.code !== "ASK_FIRST") {
@@ -229,7 +244,17 @@ async function converse(state: TurnState, history: Content[]): Promise<void> {
   }
 
   if (!added() && CLAIMS_CHOICE.test(state.reply)) {
-    say(state, "\n\nNothing has been added to your cart yet.");
+    say(state, `\n\n${repliesIn(state.language).notAdded}`);
+  }
+
+  // A swap is finished even if the model only did the adding half of it.
+  const old = swappedIn ? swappedOut() : undefined;
+  if (old) {
+    const now = await state.tools.call("view_cart");
+    if ((now.data.items as { dish_id: string }[]).some((i) => i.dish_id === old.dish_id)) {
+      await useTool(state, "add_to_cart", { dish_id: old.dish_id, quantity: 0 });
+      state.preview = null;
+    }
   }
 
   // The customer always sees a preview of a changed cart, whether or not the model asked for one.
@@ -278,6 +303,7 @@ export async function runTurn(input: TurnInput) {
     const state: TurnState = {
       input,
       tools,
+      language: languageOf(message, conversation.language),
       stated: mergeStated((conversation.stated as Stated | null) ?? { allergens: [] }, readStated(message)),
       reply: "",
       toolCalls: [],
@@ -301,7 +327,7 @@ export async function runTurn(input: TurnInput) {
 
     if (state.preview) {
       emit({ type: "preview", preview: state.preview });
-      const ask = `${state.reply ? "\n\n" : ""}Total ₹${state.preview.total}. Reply **yes** to place this order.`;
+      const ask = `${state.reply ? "\n\n" : ""}${repliesIn(state.language).reply(state.preview.total)}`;
       // Not added to the model's history, or it starts writing this line itself.
       say(state, ask);
       nextPending = {
@@ -312,10 +338,11 @@ export async function runTurn(input: TurnInput) {
         askedAgain: false,
       };
     }
-    if (!state.reply) say(state, "Sorry, I could not work that out. Could you say it differently?");
+    if (!state.reply) say(state, repliesIn(state.language).lost);
 
     conversation.pending = nextPending;
     conversation.stated = state.stated;
+    conversation.language = state.language;
     conversation.markModified("pending");
     conversation.markModified("stated");
     await conversation.save();

@@ -171,6 +171,37 @@ const orderSchema = new Schema(
 orderSchema.index({ userId: 1, createdAt: -1 });
 orderSchema.index({ nextTransitionAt: 1 });
 
+// A shared link that lets friends add dishes to the host's cart.
+const groupSchema = new Schema(
+  {
+    _id: { type: String, required: true }, // The unguessable code in the link.
+    hostId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    restaurantId: { type: String, ref: "Restaurant", required: true },
+    restaurantName: { type: String, required: true },
+    open: { type: Boolean, default: true },
+    expiresAt: { type: Date, required: true },
+    items: {
+      type: [
+        new Schema(
+          {
+            id: { type: String, required: true },
+            by: { type: String, required: true },
+            dishId: { type: String, required: true },
+            name: { type: String, required: true },
+            quantity: { type: Number, required: true },
+          },
+          { _id: false, id: false },
+        ),
+      ],
+      default: [],
+    },
+  },
+  { timestamps: true },
+);
+// One open link per host.
+groupSchema.index({ hostId: 1 }, { unique: true, partialFilterExpression: { open: true } });
+groupSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 86_400 });
+
 export const User = model("User", userSchema);
 export const Restaurant = model("Restaurant", restaurantSchema);
 export const Dish = model("Dish", dishSchema);
@@ -178,10 +209,11 @@ export const Dish = model("Dish", dishSchema);
 export const Cart = model("Cart", cartSchema);
 export const OrderConfirmation = model("OrderConfirmation", confirmationSchema);
 export const Order = model("Order", orderSchema);
+export const GroupOrder = model("GroupOrder", groupSchema);
 
 /** Creates collections and indexes. Unique indexes must exist before the first write. */
 export async function initModels(): Promise<void> {
-  await Promise.all([User, Restaurant, Dish, Cart, OrderConfirmation, Order].map((m) => m.init()));
+  await Promise.all([User, Restaurant, Dish, Cart, OrderConfirmation, Order, GroupOrder].map((m) => m.init()));
 }
 
 export type UserRecord = InferSchemaType<typeof userSchema>;

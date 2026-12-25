@@ -89,3 +89,61 @@ describe("Hinglish and cart requests", () => {
     for (const change of ["show my cart and add a dosa", "clear my cart", "yes"]) expect(isCartPeek(change)).toBe(false);
   });
 });
+
+describe("restrictions said in other ways", () => {
+  it.each([
+    ["I have a peanut allergy", ["peanut"]],
+    ["my son has a nut and dairy allergy", ["peanut", "tree_nut", "dairy"]],
+    ["sesame allergy", ["sesame"]],
+    ["no peanuts or dairy", ["peanut", "dairy"]],
+    ["no peanuts, dairy and eggs please", ["peanut", "dairy", "egg"]],
+    ["I can't eat peanuts", ["peanut"]],
+    ["don't want any shellfish", ["shellfish"]],
+    ["nothing with egg", ["egg"]],
+    ["nut and dairy free lunch", ["peanut", "tree_nut", "dairy"]],
+    ["kaju mat dalna", ["tree_nut"]],
+    ["mujhe moongfali se allergy hai", ["peanut"]],
+    ["doodh nahi", ["dairy"]],
+    ["eggless please", ["egg"]],
+    // Not allergies, so nothing may be blocked.
+    ["no peanuts and egg fried rice please", ["peanut"]],
+    ["no paneer please", []],
+    ["biryani with no onion", []],
+    ["egg biryani", []],
+    ["is there any allergy info", []],
+  ])("reads the allergy in %j", (text, allergens) => {
+    expect([...readStated(text).allergens].sort()).toEqual([...allergens].sort());
+  });
+
+  it.each([
+    ["dinner under ₹1,500", 1500],
+    ["party food under 10,000", 10000],
+    ["under 1.5k", 1500],
+    ["not more than 300", 300],
+    ["at most 250 rupees", 250],
+    ["300 rupaye ke andar", 300],
+    ["raise my limit to 800", 800],
+    ["within 30 minutes", undefined],
+    ["30 minute ke andar", undefined],
+    ["for up to 20 people", undefined],
+    ["dosa from Tiffin Express 76", undefined],
+  ])("reads the limit in %j", (text, limit) => expect(readStated(text).maxTotal).toBe(limit));
+
+  it.each([
+    ["I am vegan", "veg"],
+    ["only veg", "veg"],
+    ["no meat", "eggetarian"],
+    ["I'm not vegan", undefined],
+    ["I am not a vegetarian", undefined],
+    ["veg biryani", undefined],
+  ])("reads the diet in %j", (text, diet) => expect(readStated(text).diet).toBe(diet));
+
+  it("treats vegan as free of dairy too", () => expect(readStated("vegan dinner").allergens).toContain("dairy"));
+
+  it.each(["yes 2", "yes, make it 3", "yes नहीं", "ha ha", "theek hai"])("does not take %j as a yes", (text) =>
+    expect(isApproval(text)).toBe(false),
+  );
+  it.each(["haan bhai", "ji haan", "ok confirm kar do", "yes 👍"])("takes %j as a yes", (text) =>
+    expect(isApproval(text)).toBe(true),
+  );
+});
