@@ -108,7 +108,7 @@ sequenceDiagram
 
 **Voice.** The browser turns speech into text and reads replies aloud. The server sees an ordinary message, so a spoken "haan" passes the same consent check as a typed one. Genie stops talking before the microphone opens, so it cannot hear itself say "yes".
 
-**Time and weather.** `commerce/suggest.ts` picks up to three dishes for the time of day and weather, all safe, open and within budget. Weather comes from Open-Meteo, is cached for 30 minutes, and is asked for by city centre, never by customer. Without it, only the time is used.
+**Time and weather.** `commerce/suggest.ts` picks up to three dishes for the time of day and weather, all safe, open and within budget. Weather comes from Open-Meteo or wttr.in, whichever answers first, is cached for 30 minutes, and is asked for by city centre, never by customer. Without it, only the time is used.
 
 **Empty searches.** A search with no results returns `no_match_reason`: nothing of that kind in the city, none safe for this customer, or none within the price or time limit. Without it the model guessed, and told a customer with a soy allergy that there was no Chinese food.
 

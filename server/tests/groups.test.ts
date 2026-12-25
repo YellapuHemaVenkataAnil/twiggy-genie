@@ -1,7 +1,7 @@
 /** Group orders by shared link, suggestions, and the checks on a preview. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GroupOrder, Restaurant } from "../src/commerce/models.js";
-import { describeMoment, openMeteo, periodAt } from "../src/commerce/moment.js";
+import { describeMoment, cityWeather, periodAt } from "../src/commerce/moment.js";
 import { bearer, startTestApp } from "./helpers.js";
 
 let app: Awaited<ReturnType<typeof startTestApp>>;
@@ -157,14 +157,19 @@ describe("suggestions", () => {
 
   it("reads the weather once, and does without it when the service fails", async () => {
     let calls = 0;
-    const rainy = openMeteo((async () => {
+    const rainy = cityWeather((async () => {
       calls++;
       return Response.json({ current: { temperature_2m: 24.4, precipitation: 1.2 } });
     }) as typeof fetch);
     expect(describeMoment("Mumbai", "snack", await rainy("Mumbai"))).toBe("snack time in Mumbai, 24°C and rainy");
     await rainy("Mumbai");
-    expect(calls).toBe(1);
-    const down = openMeteo((async () => { throw new Error("down"); }) as typeof fetch);
+    expect(calls).toBe(2); // one per service, then remembered
+    const one = cityWeather((async (url: string) =>
+      url.includes("open-meteo")
+        ? new Response("too many", { status: 429 })
+        : Response.json({ current_condition: [{ temp_C: "35", precipMM: "0.0" }] })) as unknown as typeof fetch);
+    expect(describeMoment("Mumbai", "snack", await one("Mumbai"))).toBe("snack time in Mumbai, 35°C and hot");
+    const down = cityWeather((async () => { throw new Error("down"); }) as typeof fetch);
     expect(describeMoment("Mumbai", "snack", await down("Mumbai"))).toBe("snack time in Mumbai");
   });
 });

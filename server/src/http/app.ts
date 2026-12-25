@@ -18,7 +18,7 @@ import {
   updateProfile,
   verifyLogin,
 } from "../commerce/users.js";
-import { openMeteo } from "../commerce/moment.js";
+import { cityWeather } from "../commerce/moment.js";
 import { geminiModels, rulesFrom, type Config } from "../config.js";
 import { AppError } from "../errors.js";
 import { geminiLlm } from "../genie/llm.js";
@@ -128,7 +128,7 @@ export function createApp(
   });
 
   const rules = rulesFrom(config);
-  const weather = config.WEATHER ? openMeteo() : undefined;
+  const weather = config.WEATHER ? cityWeather() : undefined;
   app.use("/api", commerceRoutes(auth, rules, { weather, limits: { read: perMinute(240), write: perMinute(60) } }));
   app.all("/mcp", perMinute(600, true), mcpRoute(config.JWT_SECRET, rules));
   app.use("/api", genieRoutes(auth, perMinute(30), { weather, ...genie }));
