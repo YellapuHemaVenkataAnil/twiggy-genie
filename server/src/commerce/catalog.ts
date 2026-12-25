@@ -119,7 +119,55 @@ export async function searchRestaurants(
         ? a.eta_minutes - b.eta_minutes
         : b.rating - a.rating || a.eta_minutes - b.eta_minutes,
   );
-  return { total_matches: results.length, restaurants: results.slice(0, query.limit ?? 8) };
+  return {
+    total_matches: results.length,
+    restaurants: results.slice(0, query.limit ?? 8),
+    ...(results.length === 0 && { no_match_reason: await whyNothing(user, rules, city as UserDoc["city"], constraints, query) }),
+  };
+}
+
+/**
+ * Why a search came back empty. Without this an assistant guesses, and tells the
+ * customer Twiggy has no Chinese food when the truth is that none is safe for them.
+ */
+async function whyNothing(
+  user: UserDoc,
+  rules: Rules,
+  city: UserDoc["city"],
+  constraints: Constraints,
+  query: z.infer<typeof searchInput>,
+): Promise<string> {
+  const open = (await Restaurant.find({ city }).lean()).filter((r) => acceptsOrders(r, rules));
+  const byId = new Map(open.map((r) => [r._id, r]));
+  const cuisine = query.cuisine?.trim().toLowerCase();
+  const words = query.dish_query?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
+  const named = (await Dish.find({ restaurantId: { $in: [...byId.keys()] }, available: true }).lean()).filter(
+    (d) =>
+      (!cuisine || byId.get(d.restaurantId)!.cuisine.toLowerCase() === cuisine) &&
+      words.every((w) => d.name.toLowerCase().includes(w)),
+  );
+  const what = [query.cuisine, query.dish_query && `"${query.dish_query}"`].filter(Boolean).join(" ") || "any";
+  if (named.length === 0) {
+    const hint = words.length > 0 ? ". This looks at dish names only: for a kind of food, search by cuisine" : "";
+    return `No open restaurant in ${city} has ${what} dishes at any price${hint}`;
+  }
+
+  const safe = named.filter((d) => blockReasons(d, constraints).length === 0);
+  if (safe.length === 0) {
+    const blocks = new Set(named.flatMap((d) => blockReasons(d, constraints).map((r) => r.message)));
+    return `${city} does have ${what} dishes, but none is safe for this customer: ${[...blocks].join("; ")}`;
+  }
+
+  const limits: string[] = [];
+  if (query.max_price !== undefined && safe.every((d) => d.price > query.max_price!)) {
+    limits.push(`under ₹${query.max_price} (the cheapest is ₹${Math.min(...safe.map((d) => d.price))})`);
+  }
+  const etas = safe.map((d) => etaMinutes(d.prepMinutes, byId.get(d.restaurantId)!.location, user.location));
+  if (query.max_eta_minutes !== undefined && etas.every((eta) => eta > query.max_eta_minutes!)) {
+    limits.push(`within ${query.max_eta_minutes} minutes (the fastest takes ${Math.min(...etas)})`);
+  }
+  const missed = limits.length > 0 ? limits.join(" or ") : "within all the limits together";
+  return `${city} has ${what} dishes that are safe for this customer, but none ${missed}`;
 }
 
 export async function getMenu(user: UserDoc, rules: Rules, restaurantId: string) {

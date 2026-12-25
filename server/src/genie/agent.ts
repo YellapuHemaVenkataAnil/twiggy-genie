@@ -153,7 +153,7 @@ async function converse(state: TurnState, history: Content[]): Promise<void> {
     restaurant: cart.data.restaurant_name,
     items: cart.data.items,
     total: cart.data.total,
-  });
+  }, cart.data.usual);
 
   const asked = await readAsked(message);
   // Changing the quantity of something already chosen is never a substitute.

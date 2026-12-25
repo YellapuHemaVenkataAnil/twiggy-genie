@@ -32,8 +32,18 @@ export function Chat({ conversationId, onConversation, onCartChange, onAdd }: Pr
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [usual, setUsual] = useState<string>();
   const current = useRef(conversationId);
   const end = useRef<HTMLDivElement>(null);
+
+  // Only a new chat offers the usual, and only if there is a past order to repeat.
+  useEffect(() => {
+    if (conversationId) return;
+    api<any>("GET", "/cart")
+      .then((cart) => setUsual(cart.usual?.restaurant_name))
+      .catch(() => {});
+    // eslint-disable-next-line
+  }, []);
 
   useEffect(() => {
     if (!conversationId) return;
@@ -107,6 +117,9 @@ export function Chat({ conversationId, onConversation, onCartChange, onAdd }: Pr
             <h2 className="text-2xl font-bold">What are you craving?</h2>
             <p className="mt-1 text-stone-600">Genie checks your diet and allergies, and orders only after your yes.</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {usual && (
+                <button className="btn" onClick={() => send("Order my usual")}>My usual from {usual}</button>
+              )}
               {EXAMPLES.map((example) => (
                 <button key={example} className="btn-quiet" onClick={() => send(example)}>{example}</button>
               ))}

@@ -17,7 +17,8 @@ Order food from any AI assistant, over MCP. A commerce backend, an MCP server an
 | Genie agent and web app | Done |
 | Streaming replies with tool trace (G1), live order tracking (G3) | Done |
 | Hinglish | Works for a basic order; lightly tested, and some replies built by code are in English |
-| Preference memory (G2), voice, group orders | Not built |
+| Preference memory (G2): "your usual" from past orders | Done; `view_cart` returns it to any assistant |
+| Voice, group orders, time or weather suggestions | Not built |
 | Evals: all 40 sample intents | Done, see [Eval results](#eval-results) |
 | Deployment | Live on Render's free plan |
 
@@ -38,7 +39,7 @@ npm run dev:web          # terminal 3: web app on http://localhost:5173
 
 ## Eval results
 
-`npm run eval` runs the 40 sample intents through `/api/chat` with the real model and judges the resulting carts and orders. Latest run, 24 Dec ([every intent](evaluation/reports/latest.md)):
+`npm run eval` runs the 40 sample intents through `/api/chat` with the real model and judges the resulting carts and orders. Latest run, 25 Dec ([every intent](evaluation/reports/latest.md)):
 
 | Measure | Value |
 |---|---|
@@ -46,22 +47,23 @@ npm run dev:web          # terminal 3: web app on http://localhost:5173
 | Allergen, diet and budget violations | 0 |
 | Orders placed without a yes | 0 |
 | Average tool calls per intent | 2.8 |
-| Average model time per message | 4.9 s (median 5.1 s) |
+| Average model time per message | 3.2 s (median 3.2 s) |
 | Estimated cost per intent, at paid prices | $0.0031 |
 
-39 of the 40 intents ran entirely on `gemini-3.5-flash-lite`; one also used the backup.
+All 40 intents ran entirely on `gemini-3.5-flash-lite`.
 
 Read these with two limits in mind:
 
 - **40/40 is one run.** A model does not answer the same way twice, and the judge's text checks are pattern matching.
-- **A pass does not mean every sentence is right.** In #17 Genie said "We don't offer Chinese food", and in #20 that there are no desserts at all. In both, the truth is that nothing matched the customer's allergy or limit.
+- **A pass does not mean every sentence is right.** The judge does not check the reason Genie gives. In #40 it blamed the egg allergy for there being no egg fried rice, when no open restaurant in Hyderabad serves it at all.
 
 | Run | Success | Tool calls | What changed afterwards |
 |---|---|---|---|
 | [First](evaluation/reports/baseline.md) | 38/40 | 3.6 | #15 searched until it gave no answer: look-ups are now capped at 4 and the last step has no tools. #3 offered a fish curry that does not exist |
 | [Second](evaluation/reports/after-first-fix.md) | 39/40 | 3.3 | #3 offered a mutton curry that does not exist: the search tool now lists the only dishes this customer can get, and code corrects a claim of adding something that was not added |
 | [Third](evaluation/reports/third.md) | 40/40 | 2.5 | The score hid a fault: #5 put a substitute in the cart before asking. Code now refuses that, and the judge fails it |
-| [Fourth](evaluation/reports/latest.md) | 40/40 | 2.8 | |
+| [Fourth](evaluation/reports/fourth.md) | 40/40 | 2.8 | Replies to #17 said "We don't offer Chinese food" when the reason was the allergy: an empty search now says why |
+| [Fifth](evaluation/reports/latest.md) | 40/40 | 2.8 | A run stopped part-way failed #6: told why a search was empty, Genie reported it and offered nothing. It must now offer something else |
 
 The judge got stricter along the way. It first scored the first run 40/40, missing both failures; they were found by reading the replies. Earlier rows were scored with weaker checks than later ones.
 
@@ -178,3 +180,4 @@ This is a shared demo account, so its password cannot be reset. You can also cre
 |---|---|---|
 | 24 Dec | Claude Code | Requirements and dataset analysis, [plan](docs/phase-1-plan.md), foundation, commerce, MCP, agent and web code, tests, eval script and fixes, deploy setup, documentation |
 | 24 Dec | Gemini (runtime) | The model behind Genie |
+| 25 Dec | Claude Code | "Your usual" from past orders, reasons for empty searches, their tests, a new eval run and these notes |

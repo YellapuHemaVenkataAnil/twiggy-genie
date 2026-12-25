@@ -96,6 +96,10 @@ sequenceDiagram
 
 **Ask or act.** The model is told to act when the request says what to eat or gives a limit, and to ask one question when it is too vague to search or refers to something that does not exist.
 
+**Your usual.** `commerce/usual.ts` picks the basket the customer has ordered most often (the latest wins a tie) from their last 50 orders, skipping cancelled ones and any that is now closed, out of stock or unsafe for the profile. It is returned by `view_cart`, so outside assistants get it too and the eight tool names stay as specified. Genie adds it through `add_to_cart`, so every guardrail and the yes still apply.
+
+**Empty searches.** A search with no results returns `no_match_reason`: nothing of that kind in the city, none safe for this customer, or none within the price or time limit. Without it the model guessed, and told a customer with a soy allergy that there was no Chinese food.
+
 ## Why the confirmation id lives in code
 
 A prompt is a request; a model can ignore it or be talked out of it. The database cannot.

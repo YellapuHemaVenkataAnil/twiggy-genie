@@ -24,6 +24,7 @@ const profile = z.object({
 
 export const searchOutput = z.object({
   total_matches: z.number(),
+  no_match_reason: z.string().optional().describe("Why nothing was found. Tell the customer this reason"),
   restaurants: z.array(
     z.object({
       restaurant_id: z.string(),
@@ -87,7 +88,17 @@ export const cartOutput = z.object({
   problems: z.array(z.object({ code: z.string(), message: z.string() })),
 });
 
-export const viewCartOutput = cartOutput.extend({ profile });
+const usual = z.object({
+  restaurant_name: z.string(),
+  items: z.array(orderLine),
+  total: z.number(),
+  times_ordered: z.number(),
+});
+
+export const viewCartOutput = cartOutput.extend({
+  profile,
+  usual: usual.nullable().describe("The order this customer repeats most, if it can be ordered today"),
+});
 
 export const previewOutput = z.object({
   confirmation_id: z.string(),

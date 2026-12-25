@@ -5,6 +5,7 @@ import { getMenu, searchRestaurants } from "../commerce/catalog.js";
 import type { Rules } from "../commerce/delivery.js";
 import { addToCartInput, placeOrderInput, searchInput } from "../commerce/inputs.js";
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "../commerce/orders.js";
+import { usualOrder } from "../commerce/usual.js";
 
 export function commerceRoutes(auth: RequestHandler, rules: Rules): Router {
   const router = Router();
@@ -23,7 +24,8 @@ export function commerceRoutes(auth: RequestHandler, rules: Rules): Router {
   });
 
   router.get("/cart", auth, async (req, res) => {
-    res.json(await viewCart(currentUser(req), rules));
+    const user = currentUser(req);
+    res.json({ ...(await viewCart(user, rules)), usual: await usualOrder(user, rules) });
   });
   router.put("/cart/items", auth, async (req, res) => {
     res.json(await setCartItem(currentUser(req), rules, addToCartInput.parse(req.body)));
