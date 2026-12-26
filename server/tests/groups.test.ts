@@ -95,6 +95,49 @@ describe("group orders", () => {
     expect(lines(await h.cart())).toEqual({ D0001: 1 });
   });
 
+  it("never takes the host's portion when a friend removes a dish the host had lowered", async () => {
+    const h = await host(); // 1 portion of their own
+    const { item_id } = (await h.add("D0001", 2).expect(201)).body;
+    await h.set("D0001", 2).expect(200); // one of Ravi's goes
+    expect((await h.view()).items).toEqual([expect.objectContaining({ by: "Ravi", quantity: 1 })]);
+    await h.remove(item_id).expect(204);
+    expect(lines(await h.cart())).toEqual({ D0001: 1 });
+  });
+
+  it("drops the newest friend first, and forgets a line that is fully gone", async () => {
+    const h = await host();
+    const ravi = (await h.add("D0001", 1).expect(201)).body.item_id;
+    const asha = (await h.add("D0001", 1, "Asha").expect(201)).body.item_id;
+    await h.set("D0001", 2).expect(200);
+    expect((await h.view()).items.map((i: any) => i.by)).toEqual(["Ravi"]);
+    await h.remove(asha).expect(404);
+    expect(lines(await h.cart())).toEqual({ D0001: 2 });
+    await h.remove(ravi).expect(204);
+    expect(lines(await h.cart())).toEqual({ D0001: 1 });
+  });
+
+  it("leaves friends' lines alone when the host adds more or changes another dish", async () => {
+    const h = await host();
+    await h.add("D0001", 2).expect(201);
+    await h.set("D0001", 5).expect(200);
+    await h.set("D0010", 1).expect(200);
+    await h.set("D0010", 0).expect(200);
+    expect((await h.view()).items).toEqual([expect.objectContaining({ quantity: 2 })]);
+  });
+
+  it("forgets friends' dishes when the host empties the cart or states a new allergy", async () => {
+    const h = await host();
+    const { item_id } = (await h.add("D0001", 2).expect(201)).body;
+    await app.api.delete("/api/cart").set(h.auth).expect(204);
+    await h.set("D0001", 1).expect(200);
+    await h.remove(item_id).expect(404);
+    expect(lines(await h.cart())).toEqual({ D0001: 1 });
+
+    await h.add("D0010").expect(201); // contains peanut
+    await h.set("D0001", 1, { exclude_allergens: ["peanut"] }).expect(200);
+    expect((await h.view()).items).toEqual([]);
+  });
+
   it("refuses dishes from elsewhere, bad input, wrong codes and expired links", async () => {
     const h = await host();
     const other = (await Restaurant.findOne({ city: "Bengaluru", isOpen: true, _id: { $ne: "R001" } }))!._id;

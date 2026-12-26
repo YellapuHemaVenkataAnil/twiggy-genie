@@ -167,6 +167,7 @@ The host shares a link with a random 128-bit code. Friends need no account. The 
 
 - Friends' dishes go through the same cart function as any other, so the host's allergy, diet and spending rules hold. Friends are told only that a dish does not suit the order.
 - A friend's dish changes the cart fingerprint, so an open preview stops being valid and the host sees a new total before saying yes.
+- If the host lowers a dish, the newest friends' portions go first and the host's own last, so a friend removing a dish can never take the host's.
 - Ordering closes the link inside the same transaction. A link lasts 2 hours and holds 30 lines.
 - Friends' names are limited to letters, numbers and simple punctuation, and never reach a model.
 

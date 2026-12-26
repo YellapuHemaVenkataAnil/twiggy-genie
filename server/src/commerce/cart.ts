@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { AppError } from "../errors.js";
 import { constraintsFor } from "./catalog.js";
 import { acceptsOrders, etaMinutes, type Rules } from "./delivery.js";
+import { quantitiesOf, trimGroupLines } from "./group-lines.js";
 import { blockReasons, HIGH_VALUE_LIMIT } from "./guardrails.js";
 import type { addToCartInput } from "./inputs.js";
 import { Cart, Dish, Restaurant, type CartRecord } from "./models.js";
@@ -101,7 +102,8 @@ export async function viewCart(user: UserDoc, rules: Rules) {
 }
 
 export async function clearCart(user: UserDoc): Promise<void> {
-  await Cart.deleteOne({ userId: user._id });
+  const removed = await Cart.findOneAndDelete({ userId: user._id }).lean();
+  if (removed) await trimGroupLines(user._id, quantitiesOf(removed.items), new Map());
 }
 
 /** A change relative to what is in the cart now, allowed only while it holds this restaurant. */
@@ -116,6 +118,12 @@ async function applyChange(user: UserDoc, rules: Rules, input: z.infer<typeof ad
   if (!dish) throw new AppError(404, "DISH_NOT_FOUND", "No such dish");
 
   const cart = (await Cart.findOne({ userId: user._id })) ?? new Cart({ userId: user._id });
+  const before = quantitiesOf(cart.items);
+  const save = async () => {
+    await cart.save();
+    // A friend's own change already keeps the group's record right.
+    if (!by) await trimGroupLines(user._id, before, quantitiesOf(cart.items));
+  };
   let { quantity } = input;
   if (by) {
     if (cart.restaurantId !== by.restaurantId) {
@@ -148,7 +156,7 @@ async function applyChange(user: UserDoc, rules: Rules, input: z.infer<typeof ad
 
   const refuse = async (status: number, code: string, message: string) => {
     if (cart.items.length === 0) cart.restaurantId = undefined;
-    await cart.save();
+    await save();
     throw new AppError(status, code, message);
   };
 
@@ -178,10 +186,10 @@ async function applyChange(user: UserDoc, rules: Rules, input: z.infer<typeof ad
 
     // A stated limit is hard: refuse anything that would push the total past it.
     // Checked before emptying the cart, so a refusal never destroys the old one.
-    const before = otherRestaurant ? 0 : (await priceCart(user, rules, cart)).total;
-    const after = before + dish.price * (quantity - (line?.quantity ?? 0));
+    const totalBefore = otherRestaurant ? 0 : (await priceCart(user, rules, cart)).total;
+    const after = totalBefore + dish.price * (quantity - (line?.quantity ?? 0));
     const limit = cart.constraints.maxTotal;
-    if (limit != null && after > limit && after > before) {
+    if (limit != null && after > limit && after > totalBefore) {
       await refuse(422, "BUDGET_EXCEEDED", `That makes ₹${after}, over your limit of ₹${limit}`);
     }
 
@@ -195,7 +203,7 @@ async function applyChange(user: UserDoc, rules: Rules, input: z.infer<typeof ad
   }
 
   if (cart.items.length === 0) cart.restaurantId = undefined;
-  await cart.save();
+  await save();
 
   const view = await priceCart(user, rules, cart);
   return { ...view, warnings: [...notes, ...view.warnings] };
