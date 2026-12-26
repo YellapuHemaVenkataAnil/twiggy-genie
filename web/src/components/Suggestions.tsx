@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { foodIcon } from "../food";
+import { DietMark } from "./SearchResults";
 
 interface Idea {
   dish_id: string;
   dish: string;
   restaurant_name: string;
   price: number;
+  veg_type: string;
   eta_minutes: number;
 }
 
@@ -27,7 +30,9 @@ export function Suggestions({ onPick }: { onPick: (message: string) => void }) {
             className="card !p-3 text-left text-sm hover:border-orange-400"
             onClick={() => onPick(`${idea.dish} from ${idea.restaurant_name}`)}
           >
-            <span className="font-semibold">{idea.dish}</span>
+            <span className="font-semibold">
+              <span aria-hidden>{foodIcon(idea.dish)}</span> {idea.dish} <DietMark type={idea.veg_type} />
+            </span>
             <span className="block text-xs text-stone-500">{idea.restaurant_name}</span>
             <span className="block text-xs text-stone-500">from ₹{idea.price} · {idea.eta_minutes} min</span>
           </button>

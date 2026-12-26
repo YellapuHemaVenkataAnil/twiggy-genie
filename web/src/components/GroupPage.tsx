@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../api";
+import { foodIcon } from "../food";
+import { Logo } from "./Logo";
 import { DietMark } from "./SearchResults";
 
 interface Dish {
@@ -94,7 +96,7 @@ export function GroupPage({ code }: { code: string }) {
   if (!group) return <p className="p-8 text-center text-stone-500">Loading…</p>;
   return (
     <main className="mx-auto max-w-2xl space-y-4 p-4">
-      <h1 className="text-xl font-bold">🧞 Group order from {group.restaurant_name}</h1>
+      <h1 className="flex items-center gap-2 text-xl font-bold"><Logo /> Group order from {group.restaurant_name}</h1>
       {!group.open ? (
         <p className="card">This group order is closed. Ask your friend for a new link if you still want something.</p>
       ) : (
@@ -134,7 +136,7 @@ export function GroupPage({ code }: { code: string }) {
           {group.menu.map((dish) => (
             <li key={dish.dish_id} className="card flex items-center justify-between gap-3 !p-3 text-sm">
               <span>
-                <DietMark type={dish.veg_type} /> {dish.name}
+                <DietMark type={dish.veg_type} /> <span aria-hidden>{foodIcon(dish.name)}</span> {dish.name}
                 <span className="block text-xs text-stone-500">
                   ₹{dish.price} · spice {dish.spice_level}/5 ·{" "}
                   {dish.allergens.length ? `contains ${dish.allergens.join(", ").replace(/_/g, " ")}` : "no listed allergens"}

@@ -1,3 +1,4 @@
+import { foodIcon } from "../food";
 import type { ToolCall } from "../types";
 
 /** Dishes from the last search, straight from the tool result. */
@@ -14,7 +15,7 @@ export function SearchResults({ calls, onAdd }: { calls: ToolCall[]; onAdd: (dis
           {r.dishes.slice(0, 2).map((d: any) => (
             <div key={d.dish_id} className="mt-2 flex items-center justify-between gap-2">
               <span>
-                <DietMark type={d.veg_type} /> {d.name}
+                <DietMark type={d.veg_type} /> <span aria-hidden>{foodIcon(d.name)}</span> {d.name}
                 <span className="block text-stone-500">₹{d.price} · spice {d.spice_level}/5</span>
               </span>
               <button className="btn-quiet !px-2 !py-1 !text-xs" onClick={() => onAdd(d.dish_id)}>Add</button>

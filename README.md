@@ -187,7 +187,7 @@ One service serves the web app, the API and `/mcp`; [render.yaml](render.yaml) d
 |---|---|---|
 | demo@twiggy.example | genie-demo-2026 | Vegetarian, peanut allergy, Bengaluru, budget ₹500 |
 
-This is a shared demo account, so its password cannot be reset. You can also create your own.
+This is a shared demo account, so its password cannot be reset. You can also create your own, or press **Try the demo** on the login page for a new test customer of your own with the same profile.
 
 ## AI usage log
 
@@ -196,4 +196,4 @@ This is a shared demo account, so its password cannot be reset. You can also cre
 | 24 Dec | Claude Code | Requirements and dataset analysis, [plan](docs/phase-1-plan.md), foundation, commerce, MCP, agent and web code, tests, eval script and fixes, deploy setup, documentation |
 | 24 Dec | Gemini (runtime) | The model behind Genie |
 | 25 Dec | Claude Code | "Your usual" from past orders, reasons for empty searches, their tests, voice, Hinglish replies, group orders, suggestions, swap and wording fixes, two eval runs and these notes |
-| 26 Dec | Claude Code | Orders for later, test payments, installable app, second model provider, their tests and an eval run |
+| 26 Dec | Claude Code | Orders for later, test payments, installable app, second model provider, their tests and an eval run, a group order fix, and the login page, demo button and other interface changes |

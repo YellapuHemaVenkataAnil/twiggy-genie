@@ -28,7 +28,7 @@ export async function suggestions(user: UserDoc, rules: Rules, weatherOf?: Weath
     (await Restaurant.find({ city: user.city }).lean()).filter((r) => acceptsOrders(r, rules, now)).map((r) => [r._id, r]),
   );
   const constraints = constraintsFor(user);
-  const best = new Map<string, { dish_id: string; dish: string; restaurant_name: string; price: number; eta_minutes: number }>();
+  const best = new Map<string, { dish_id: string; dish: string; restaurant_name: string; price: number; veg_type: string; eta_minutes: number }>();
   const dishes = await Dish.find({
     restaurantId: { $in: [...open.keys()] },
     available: true,
@@ -48,6 +48,7 @@ export async function suggestions(user: UserDoc, rules: Rules, weatherOf?: Weath
       dish: base,
       restaurant_name: restaurant.name,
       price: dish.price,
+      veg_type: dish.vegType,
       eta_minutes: etaMinutes(dish.prepMinutes, restaurant.location, user.location),
     });
   }

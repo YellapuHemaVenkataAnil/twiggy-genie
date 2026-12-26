@@ -1,11 +1,21 @@
 import { useState, type FormEvent } from "react";
 import { api, token } from "../api";
+import { Logo } from "./Logo";
 import { ProfileFields, readProfileForm } from "./ProfileFields";
 
 // "forgot" asks for the email, "reset" for the code sent to it.
 type Mode = "login" | "signup" | "forgot" | "reset";
 
 const ACTION: Record<Mode, string> = { login: "Log in", signup: "Create account", forgot: "Email me a code", reset: "Set new password" };
+
+// Every visitor gets their own customer, so nobody shares a cart.
+const DEMO = { diet: "veg", allergens: ["peanuts"], city: "Bengaluru", budget: 500 };
+
+const POINTS = [
+  ["🛡️", "Safe for you", "Every dish is checked against your diet and allergies, by code and not only by the AI."],
+  ["✋", "Nothing without your yes", "You see the dishes, total and address before any order is placed."],
+  ["🎤", "Type or talk", "English or Hinglish: “300 ke andar kuch teekha mangwa do”."],
+] as const;
 
 export function AuthPage({ onSignedIn }: { onSignedIn: () => void }) {
   const [mode, setMode] = useState<Mode>("login");
@@ -45,10 +55,38 @@ export function AuthPage({ onSignedIn }: { onSignedIn: () => void }) {
     }
   }
 
+  async function tryDemo() {
+    setBusy(true);
+    setError("");
+    try {
+      const demo = await api<{ token: string }>("POST", "/eval/token", DEMO);
+      token.set(demo.token);
+      onSignedIn();
+    } catch (problem) {
+      setError((problem as Error).message);
+      setBusy(false);
+    }
+  }
+
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-4">
-      <h1 className="text-3xl font-bold">🧞 Twiggy Genie</h1>
-      <p className="mt-1 mb-6 text-stone-600">Order food by saying what you want.</p>
+    <main className="mx-auto grid min-h-dvh max-w-5xl content-center gap-8 p-4 md:grid-cols-2 md:items-center md:gap-12">
+      <section>
+        <h1 className="flex items-center gap-3 text-3xl font-bold"><Logo className="size-10" /> Twiggy Genie</h1>
+        <p className="mt-2 text-lg text-stone-600">Order food by saying what you want.</p>
+        <ul className="mt-5 space-y-3 text-sm">
+          {POINTS.map(([icon, title, text]) => (
+            <li key={title} className="flex gap-3">
+              <span aria-hidden className="text-xl">{icon}</span>
+              <span><b className="block">{title}</b><span className="text-stone-600">{text}</span></span>
+            </li>
+          ))}
+        </ul>
+        <button className="btn mt-6 w-full !py-3 md:w-auto" disabled={busy} onClick={tryDemo}>Try the demo, no sign-up</button>
+        <p className="mt-2 text-xs text-stone-500">
+          Opens a new test customer just for you: vegetarian, peanut allergy, Bengaluru, budget ₹500.
+        </p>
+      </section>
+      <section>
       <form onSubmit={submit} className="card space-y-3" key={mode}>
         {mode === "reset" && (
           <p role="status" className="text-sm text-stone-600">
@@ -102,6 +140,7 @@ export function AuthPage({ onSignedIn }: { onSignedIn: () => void }) {
           </button>
         )}
       </div>
+      </section>
     </main>
   );
 }
