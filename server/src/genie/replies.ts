@@ -1,4 +1,6 @@
 /** Everything Genie says that is written by code, in the customer's language. */
+import { timeLabel } from "../commerce/schedule.js";
+
 export type Language = "en" | "hi";
 
 const HINGLISH =
@@ -17,11 +19,12 @@ interface Approval {
 }
 
 const english = {
-  reply: (total: number) => `Total ₹${total}. Reply **yes** to place this order.`,
+  reply: (total: number, at?: string | null) =>
+    `Total ₹${total}${at ? `, for delivery ${timeLabel(new Date(at))}` : ""}. Reply **yes** to place this order.`,
   again: ({ warnings }: Approval) =>
     `Before I place it: ${warnings.join(". ")}. Reply **yes** once more to approve this.`,
-  ordered: (restaurant: string, total: number, eta: number) =>
-    `Ordered from ${restaurant} for ₹${total}. Estimated arrival in ${eta} minutes.`,
+  ordered: (restaurant: string, total: number, eta: number, at?: string | null) =>
+    `Ordered from ${restaurant} for ₹${total}. ${at ? `Scheduled for ${timeLabel(new Date(at))}` : `Estimated arrival in ${eta} minutes`}.`,
   outdated: "I did not order: the preview is out of date. Here is a fresh one.",
   failed: (reason: string) => `I could not place the order. ${reason}.`,
   cart: (restaurant: string, lines: string, total: number) =>
@@ -38,10 +41,11 @@ const POINTS: Record<string, (total: number) => string> = {
 };
 
 const hinglish: typeof english = {
-  reply: (total) => `Total ₹${total}. Order karne ke liye **haan** boliye.`,
+  reply: (total, at) => `Total ₹${total}${at ? `, delivery ${timeLabel(new Date(at))}` : ""}. Order karne ke liye **haan** boliye.`,
   again: ({ total, requires }) =>
     `Order se pehle: ${requires.map((flag) => POINTS[flag]?.(total) ?? flag).join(", aur ")}. Pakka karne ke liye ek baar phir **haan** boliye.`,
-  ordered: (restaurant, total, eta) => `${restaurant} se ₹${total} ka order ho gaya. Lagbhag ${eta} minute mein pahunchega.`,
+  ordered: (restaurant, total, eta, at) =>
+    `${restaurant} se ₹${total} ka order ho gaya. ${at ? `Delivery ${timeLabel(new Date(at))} ko` : `Lagbhag ${eta} minute mein pahunchega`}.`,
   outdated: "Order nahi kiya: preview purana ho gaya tha. Yeh raha naya preview.",
   failed: (reason) => `Order nahi ho paya. ${reason}.`,
   cart: (restaurant, lines, total) =>

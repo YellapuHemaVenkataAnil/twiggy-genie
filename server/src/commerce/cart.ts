@@ -6,6 +6,7 @@ import { acceptsOrders, etaMinutes, type Rules } from "./delivery.js";
 import { blockReasons, HIGH_VALUE_LIMIT } from "./guardrails.js";
 import type { addToCartInput } from "./inputs.js";
 import { Cart, Dish, Restaurant, type CartRecord } from "./models.js";
+import { inIndia } from "./schedule.js";
 import type { UserDoc } from "./users.js";
 import { normalizeAllergens } from "./vocabulary.js";
 
@@ -89,6 +90,7 @@ export async function priceCart(user: UserDoc, rules: Rules, cart: CartDoc | nul
         ? etaMinutes(Math.max(...dishes.map((d) => d.prepMinutes)), restaurant.location, user.location)
         : null,
     max_total: maxTotal ?? null,
+    deliver_at: cart?.deliverAt ? inIndia(cart.deliverAt) : null,
     warnings,
     problems,
   };

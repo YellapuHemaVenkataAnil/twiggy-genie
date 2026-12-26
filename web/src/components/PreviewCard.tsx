@@ -1,3 +1,4 @@
+import { timeLabel } from "../time";
 import type { Preview } from "../types";
 
 interface Props {
@@ -23,7 +24,8 @@ export function PreviewCard({ preview, onAnswer }: Props) {
         <span>₹{preview.total}</span>
       </p>
       <p className="text-stone-600">
-        About {preview.eta_minutes} min to {preview.delivery_address}
+        {preview.deliver_at ? <b>{timeLabel(preview.deliver_at)}</b> : `About ${preview.eta_minutes} min`} to{" "}
+        {preview.delivery_address}
       </p>
       {preview.checks && (
         <ul className="mt-2 text-xs text-green-800" aria-label="Checked by Twiggy">

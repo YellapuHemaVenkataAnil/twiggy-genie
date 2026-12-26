@@ -14,6 +14,8 @@ export function CartPanel({ cart, onChange, onOrdered }: Props) {
   const [preview, setPreview] = useState<Preview>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Undefined until the customer touches the time, so one set in chat is kept. */
+  const [later, setLater] = useState<string>();
 
   async function run(work: () => Promise<unknown>) {
     setBusy(true);
@@ -81,7 +83,26 @@ export function CartPanel({ cart, onChange, onOrdered }: Props) {
             <PreviewCard preview={preview} onAnswer={answer} />
           ) : (
             <>
-              <button className="btn w-full" disabled={busy || cart.problems.length > 0} onClick={() => run(async () => setPreview(await api<Preview>("POST", "/orders/preview")))}>
+              <label className="block text-xs text-stone-600">
+                Deliver at (Indian time). Empty means as soon as possible.
+                <input
+                  type="datetime-local"
+                  className="field mt-1"
+                  value={later ?? cart.deliver_at?.slice(0, 16) ?? ""}
+                  onChange={(e) => setLater(e.target.value)}
+                />
+              </label>
+              <button
+                className="btn w-full"
+                disabled={busy || cart.problems.length > 0}
+                onClick={() =>
+                  run(async () => {
+                    const time = later === undefined ? {} : { deliver_at: later || "now" };
+                    setPreview(await api<Preview>("POST", "/orders/preview", time));
+                    setLater(undefined);
+                  })
+                }
+              >
                 Preview order
               </button>
               <button className="btn-quiet w-full" disabled={busy} onClick={() => run(() => api("DELETE", "/cart"))}>

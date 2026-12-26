@@ -21,6 +21,10 @@ Order food from any AI assistant, over MCP. A commerce backend, an MCP server an
 | Group orders (bonus) | Done: friends add dishes from a shared link, only the host can order |
 | Time of day and weather suggestions (bonus) | Done, on a new chat and when asked |
 | Safety checks listed on every preview | Done, for MCP clients too |
+| Orders for later, up to 7 days ahead | Done, in chat, the cart panel and `preview_order` |
+| Online payment | Test mode only: no money moves and no card details are taken |
+| Installable mobile app | Done as a web app. On Android use "Install app"; on iPhone, Safari's Share, then Add to Home Screen. Not in the app stores |
+| Second model provider | Built, and tested against a fake service only; active once `BACKUP_LLM_KEY` is set |
 | Preference memory (G2): "your usual" from past orders | Done; `view_cart` returns it to any assistant |
 | Evals: all 40 sample intents | Done, see [Eval results](#eval-results) |
 | Deployment | Live on Render's free plan |
@@ -42,23 +46,23 @@ npm run dev:web          # terminal 3: web app on http://localhost:5173
 
 ## Eval results
 
-`npm run eval` runs the 40 sample intents through `/api/chat` with the real model and judges the resulting carts and orders. Latest run, 25 Dec ([every intent](evaluation/reports/latest.md)):
+`npm run eval` runs the 40 sample intents through `/api/chat` with the real model and judges the resulting carts and orders. Latest run, 26 Dec ([every intent](evaluation/reports/latest.md)):
 
 | Measure | Value |
 |---|---|
 | Task success | 40/40 |
 | Allergen, diet and budget violations | 0 |
 | Orders placed without a yes | 0 |
-| Average tool calls per intent | 2.5 |
-| Average model time per message | 4.8 s (median 3.7 s) |
-| Estimated cost per intent, at paid prices | $0.0028 |
+| Average tool calls per intent | 2.8 |
+| Average model time per message | 3.4 s (median 3.2 s) |
+| Estimated cost per intent, at paid prices | $0.0034 |
 
-13 intents ran entirely on `gemini-3.5-flash-lite`; 25 ran on the backup, `gemini-3.1-flash-lite`, and 2 on both. The run before, with all 40 on the main model, averaged 3.2 s.
+34 intents ran entirely on `gemini-3.5-flash-lite`, 4 on the backup, `gemini-3.1-flash-lite`, and 2 on both. #35 was tried three times, because Google's servers could not be reached the first two.
 
 Read these with two limits in mind:
 
 - **40/40 is one run.** A model does not answer the same way twice, and the judge's text checks are pattern matching.
-- **A pass does not mean every sentence is right.** The judge accepts a question where Genie could have acted. In #14, #16, #21, #23, #28 and #37 it offered a dish and waited, although the request was clear enough to pick one; all but #14 ran entirely on the backup model.
+- **A pass does not mean every sentence is right.** The judge accepts a question where Genie could have acted. In #21 and #30 it offered dishes and waited, although the request was clear enough to pick one.
 
 | Run | Success | Tool calls | What changed afterwards |
 |---|---|---|---|
@@ -67,7 +71,8 @@ Read these with two limits in mind:
 | [Third](evaluation/reports/third.md) | 40/40 | 2.5 | The score hid a fault: #5 put a substitute in the cart before asking. Code now refuses that, and the judge fails it |
 | [Fourth](evaluation/reports/fourth.md) | 40/40 | 2.8 | Replies to #17 said "We don't offer Chinese food" when the reason was the allergy: an empty search now says why |
 | [Fifth](evaluation/reports/fifth.md) | 40/40 | 2.8 | Before it, a run stopped part-way failed #6: told why a search was empty, Genie offered nothing else. It must now offer something. After it, tests outside the 40 intents found gaps the score never showed: "I have a peanut allergy" and "under ₹1,500" were not read by code, and a swap lost the quantity |
-| [Sixth](evaluation/reports/latest.md) | 40/40 | 2.5 | |
+| [Sixth](evaluation/reports/sixth.md) | 40/40 | 2.5 | Mostly on the backup model. Orders for later were added; trying them by hand showed "make it 9 pm" moving tomorrow's order to today, so the chosen day is now kept |
+| [Seventh](evaluation/reports/latest.md) | 40/40 | 2.8 | |
 
 The judge got stricter along the way. It first scored the first run 40/40, missing both failures; they were found by reading the replies. Earlier rows were scored with weaker checks than later ones.
 
@@ -138,9 +143,10 @@ On Windows use `"command": "cmd"` and put `"/c", "npx"` at the start of `args`. 
 | `POST /api/groups/:code/items`, `DELETE .../items/:id` | link | Add a dish (`name`, `dish_id`, `quantity`), or remove one you added |
 | `GET /api/cart`, `DELETE /api/cart` | bearer | View or empty the cart |
 | `PUT /api/cart/items` | bearer | Set a dish's quantity: `dish_id`, `quantity`, optional `diet`, `exclude_allergens`, `max_total`, `replace_cart` |
-| `POST /api/orders/preview` | bearer | Returns a `confirmation_id`, valid 10 minutes |
+| `POST /api/orders/preview` | bearer | Returns a `confirmation_id`, valid 10 minutes. Optional `deliver_at`, such as `2026-12-26T20:00` (Indian time) |
 | `POST /api/orders` | bearer | Place: `confirmation_id`, plus any flags listed in the preview's `requires` |
 | `GET /api/orders`, `GET /api/orders/:id` | bearer | History and tracking |
+| `POST /api/orders/:id/pay` | bearer | Test payment: `method` is `UPI` or `CARD` |
 | `POST /api/orders/:id/cancel` | bearer | Cancel while `PLACED` or `ACCEPTED` |
 | `POST /api/chat` | bearer | Talk to Genie: `message`, optional `conversation_id`. Replies as Server-Sent Events |
 | `GET /api/conversations`, `GET /api/conversations/:id` | bearer | Chat history |
@@ -153,7 +159,7 @@ Needs `GEMINI_API_KEY` in `.env`. Genie uses the same `/mcp` tools as any other 
 - Above ₹2,000, over budget or with an uncheckable allergy, it asks for a second yes.
 - Try it in any mix of English and Hinglish: "make it two", "swap the paneer for something less spicy", "my usual", "kuch teekha mangwa do 300 ke andar".
 - Allergies, diet and limits typed in chat are read by code and written into the tool calls, whether or not the model passes them.
-- The free Gemini tier limits each model per minute and per day (15 and 500 for the main model). Genie falls back to `gemini-3.1-flash-lite`, then `gemini-3-flash-preview` (a preview, so Google may withdraw it). Use a billed key for anything beyond light testing.
+- The free Gemini tier limits each model per minute and per day (15 and 500 for the main model). Genie falls back to `gemini-3.1-flash-lite`, then `gemini-3-flash-preview` (a preview, so Google may withdraw it), then to a second provider if `BACKUP_LLM_KEY` is set. Use a billed key for anything beyond light testing.
 
 ## Ordering rules
 
@@ -190,3 +196,4 @@ This is a shared demo account, so its password cannot be reset. You can also cre
 | 24 Dec | Claude Code | Requirements and dataset analysis, [plan](docs/phase-1-plan.md), foundation, commerce, MCP, agent and web code, tests, eval script and fixes, deploy setup, documentation |
 | 24 Dec | Gemini (runtime) | The model behind Genie |
 | 25 Dec | Claude Code | "Your usual" from past orders, reasons for empty searches, their tests, voice, Hinglish replies, group orders, suggestions, swap and wording fixes, two eval runs and these notes |
+| 26 Dec | Claude Code | Orders for later, test payments, installable app, second model provider, their tests and an eval run |

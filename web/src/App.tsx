@@ -3,6 +3,7 @@ import { api, token } from "./api";
 import { AuthPage } from "./components/AuthPage";
 import { CartPanel } from "./components/CartPanel";
 import { Chat } from "./components/Chat";
+import { InstallButton } from "./components/InstallButton";
 import { OrdersPage } from "./components/OrdersPage";
 import { ProfilePage } from "./components/ProfilePage";
 import type { Cart, Profile } from "./types";
@@ -64,7 +65,8 @@ function Shell() {
             {profile.diet} · {profile.city} · budget ₹{profile.budget}
           </span>
         )}
-        <button className="btn-quiet ml-auto lg:hidden" onClick={() => setPanel(panel === "cart" ? null : "cart")}>
+        <InstallButton />
+        <button className="btn-quiet lg:hidden" onClick={() => setPanel(panel === "cart" ? null : "cart")}>
           Cart{cart?.items.length ? ` · ₹${cart.total}` : ""}
         </button>
       </header>

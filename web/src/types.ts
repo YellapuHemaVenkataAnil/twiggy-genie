@@ -22,6 +22,7 @@ export interface Cart {
   total: number;
   eta_minutes: number | null;
   max_total: number | null;
+  deliver_at: string | null;
   warnings: string[];
   problems: { code: string; message: string }[];
 }
@@ -33,6 +34,8 @@ export interface Preview {
   items: Line[];
   total: number;
   eta_minutes: number | null;
+  /** Absent on previews saved before orders could be scheduled. */
+  deliver_at?: string | null;
   delivery_address: string;
   warnings: string[];
   /** Absent on previews saved before this was added. */
@@ -48,6 +51,8 @@ export interface Order {
   total: number;
   eta_minutes: number;
   delivery_address: string;
+  scheduled_for: string | null;
+  payment: { status: "UNPAID" | "PAID" | "REFUNDED"; method: string | null; reference: string | null };
   placed_at: string;
   history: { status: string; at: string }[];
   can_cancel: boolean;

@@ -18,6 +18,8 @@ export const config: Config = {
   ENFORCE_OPEN_HOURS: false,
   ORDER_STEP_SECONDS: 20,
   WEATHER: false,
+  BACKUP_LLM_URL: "http://unused",
+  BACKUP_LLM_MODEL: "unused",
   GEMINI_MODEL: "unused",
   GEMINI_FALLBACK_MODEL: "unused",
 };

@@ -21,6 +21,10 @@ const schema = z.object({
   BREVO_API_KEY: z.string().optional(),
   MAIL_FROM: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
+  // A second provider, used only when every Gemini model fails. Any OpenAI-style chat API.
+  BACKUP_LLM_KEY: z.string().optional(),
+  BACKUP_LLM_URL: z.url().default("https://api.groq.com/openai/v1"),
+  BACKUP_LLM_MODEL: z.string().default("openai/gpt-oss-120b"),
   // Comma separated, tried in order. Each model has its own free quota.
   GEMINI_FALLBACK_MODEL: z.string().default("gemini-3.1-flash-lite,gemini-3-flash-preview"),
 });

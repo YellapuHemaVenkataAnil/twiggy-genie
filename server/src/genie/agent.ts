@@ -17,6 +17,7 @@ import { systemPrompt } from "./prompt.js";
 import { languageOf, repliesIn, type Language } from "./replies.js";
 import { readAsked, substitutes } from "./substitution.js";
 import { failsSwap, readSwap } from "./swap.js";
+import { mentionsTime, readWhen } from "./when.js";
 
 const MAX_STEPS = 8;
 /** After this many look-ups in one message, the model must use what it has. */
@@ -63,6 +64,10 @@ interface TurnState {
   reply: string;
   toolCalls: { name: string; args: unknown; ok: boolean; data: unknown }[];
   preview: Record<string, any> | null;
+  /** A preview was refused this turn, for example for a time that is too soon. */
+  previewFailed: boolean;
+  /** The delivery time in this message, if code could read one. */
+  when?: string;
   contents: Content[];
   models: Set<string>;
   inputTokens: number;
@@ -84,9 +89,13 @@ async function useTool(state: TurnState, name: string, args: Record<string, unkn
   return outcome;
 }
 
-async function makePreview(state: TurnState): Promise<ToolOutcome> {
-  const outcome = await useTool(state, "preview_order", {});
-  if (outcome.ok) state.preview = outcome.data;
+async function makePreview(state: TurnState, fromModel?: unknown): Promise<ToolOutcome> {
+  // A time read by code wins. One from the model counts only if the customer spoke of time.
+  const model = typeof fromModel === "string" && mentionsTime(state.input.message) ? fromModel : undefined;
+  const deliverAt = state.when ?? model;
+  const outcome = await useTool(state, "preview_order", deliverAt ? { deliver_at: deliverAt } : {});
+  state.previewFailed = !outcome.ok;
+  state.preview = outcome.ok ? outcome.data : null;
   return outcome;
 }
 
@@ -103,7 +112,7 @@ async function answerPreview(state: TurnState, pending: Pending): Promise<Pendin
   });
   if (outcome.ok) {
     const order = outcome.data;
-    say(state, repliesIn(state.language).ordered(order.restaurant_name, order.total, order.eta_minutes));
+    say(state, repliesIn(state.language).ordered(order.restaurant_name, order.total, order.eta_minutes, order.scheduled_for));
     state.input.emit({ type: "order", order });
     // The next order starts without this one's spending limit.
     state.stated = { ...state.stated, maxTotal: undefined };
@@ -144,6 +153,7 @@ async function converse(state: TurnState, history: Content[]): Promise<void> {
       parametersJsonSchema: tool.inputSchema,
     }));
   const cart = await state.tools.call("view_cart");
+  state.when = readWhen(message, new Date(), cart.data.deliver_at);
   const system = systemPrompt(user, {
     restaurant: cart.data.restaurant_name,
     items: cart.data.items,
@@ -229,7 +239,7 @@ async function converse(state: TurnState, history: Content[]): Promise<void> {
         } else {
           // "Make it two", then "swap it": the new dish is for two as well.
           if (old && swap?.keepQuantity && args.quantity === 1) args.quantity = old.quantity;
-          outcome = name === "preview_order" ? await makePreview(state) : await useTool(state, name, args);
+          outcome = name === "preview_order" ? await makePreview(state, args.deliver_at) : await useTool(state, name, args);
           if (old && outcome.ok) swappedIn = true;
         }
       }
@@ -258,9 +268,13 @@ async function converse(state: TurnState, history: Content[]): Promise<void> {
   }
 
   // The customer always sees a preview of a changed cart, whether or not the model asked for one.
-  if (cartChanged && !state.preview) {
+  const newTime = state.when !== undefined && !message.includes("?");
+  if ((cartChanged || newTime) && !state.preview && !state.previewFailed) {
     const current = await state.tools.call("view_cart");
-    if (current.data.items.length > 0 && current.data.problems.length === 0) await makePreview(state);
+    if (current.data.items.length > 0 && current.data.problems.length === 0) {
+      const outcome = await makePreview(state);
+      if (!outcome.ok) say(state, `\n\n${outcome.data.error.message}.`);
+    }
   }
 }
 
@@ -308,6 +322,7 @@ export async function runTurn(input: TurnInput) {
       reply: "",
       toolCalls: [],
       preview: null,
+      previewFailed: false,
       contents: [{ role: "user", parts: [{ text: message }] }],
       models: new Set(),
       inputTokens: 0,
@@ -327,7 +342,7 @@ export async function runTurn(input: TurnInput) {
 
     if (state.preview) {
       emit({ type: "preview", preview: state.preview });
-      const ask = `${state.reply ? "\n\n" : ""}${repliesIn(state.language).reply(state.preview.total)}`;
+      const ask = `${state.reply ? "\n\n" : ""}${repliesIn(state.language).reply(state.preview.total, state.preview.deliver_at)}`;
       // Not added to the model's history, or it starts writing this line itself.
       say(state, ask);
       nextPending = {

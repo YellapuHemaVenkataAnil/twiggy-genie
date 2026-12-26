@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, stream } from "../api";
+import { timeLabel } from "../time";
 import type { Order } from "../types";
+import { Payment } from "./Payment";
 
 const STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 const label = (status: string) => status.replaceAll("_", " ").toLowerCase();
@@ -39,6 +41,9 @@ export function OrderTracker({ orderId }: { orderId: string }) {
         <span>₹{order.total}</span>
       </div>
       <p className="text-stone-600">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
+      {order.scheduled_for && !cancelled && order.status !== "DELIVERED" && (
+        <p className="mt-1 font-semibold text-orange-700">Scheduled for {timeLabel(order.scheduled_for)}</p>
+      )}
       {cancelled ? (
         <p className="mt-2 font-semibold text-red-700">Cancelled</p>
       ) : (
@@ -55,12 +60,14 @@ export function OrderTracker({ orderId }: { orderId: string }) {
       )}
       <div className="mt-2 flex items-center justify-between text-stone-500">
         <span>
-          {new Date(order.placed_at).toLocaleString()} · estimate {order.eta_minutes} min
+          {new Date(order.placed_at).toLocaleString()}
+          {!order.scheduled_for && ` · estimate ${order.eta_minutes} min`}
         </span>
         {order.can_cancel && (
           <button className="btn-quiet" onClick={cancel}>Cancel order</button>
         )}
       </div>
+      <Payment order={order} onPaid={setOrder} />
     </div>
   );
 }

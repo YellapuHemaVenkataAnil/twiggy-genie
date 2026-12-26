@@ -109,6 +109,8 @@ const cartSchema = new Schema(
       default: [],
     },
     constraints: { type: constraintsSchema, required: true, default: () => ({}) },
+    // Set by a preview for later; absent means as soon as possible.
+    deliverAt: { type: Date },
   },
   // Every save bumps the version, so a concurrent writer is detected.
   { timestamps: true, optimisticConcurrency: true },
@@ -151,6 +153,18 @@ const orderSchema = new Schema(
     total: { type: Number, required: true },
     address: { type: String, required: true },
     etaMinutes: { type: Number, required: true },
+    scheduledFor: { type: Date, default: null },
+    payment: {
+      type: new Schema(
+        {
+          status: { type: String, enum: ["UNPAID", "PAID", "REFUNDED"], required: true },
+          method: { type: String, enum: ["UPI", "CARD"] },
+          reference: { type: String },
+        },
+        { _id: false },
+      ),
+      default: () => ({ status: "UNPAID" }),
+    },
     status: { type: String, enum: ORDER_STATUSES, required: true },
     history: {
       type: [

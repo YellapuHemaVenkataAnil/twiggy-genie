@@ -39,6 +39,15 @@ export const addToCartShape = {
 };
 export const addToCartInput = z.object(addToCartShape);
 
+export const previewShape = {
+  deliver_at: z
+    .string()
+    .max(40)
+    .optional()
+    .describe('Only for an order for later: Indian time like 2026-12-26T20:00, up to 7 days ahead. "now" removes it'),
+};
+export const previewInput = z.object(previewShape);
+
 export const placeOrderShape = {
   confirmation_id: z.string().max(64).describe("From preview_order"),
   confirm_high_value: z.boolean().optional().describe("User approved a total above ₹2,000"),

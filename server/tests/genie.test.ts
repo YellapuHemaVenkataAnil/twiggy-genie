@@ -302,3 +302,50 @@ describe("Hinglish", () => {
     expect(last.text).toContain("order ho gaya");
   });
 });
+
+describe("orders for later", () => {
+  it("uses the time the customer said, whatever the model passes, and keeps it", async () => {
+    const me = await customer({ budget: 5000 });
+    script = [addDosa(), [call("preview_order", { deliver_at: "2020-01-01T00:00" })]];
+    const first = await me.say("a dosa tomorrow at 8 pm");
+    expect(first.preview.deliver_at).toMatch(/T20:00\+05:30$/);
+    expect(first.text).toContain("8:00 pm");
+    script = [addDosa(2)];
+    expect((await me.say("make it two")).preview.deliver_at).toBe(first.preview.deliver_at);
+    const { order, text } = await me.say("yes");
+    expect(order.scheduled_for).toBe(first.preview.deliver_at);
+    expect(text).toContain("Scheduled for");
+  });
+
+  it("keeps the day when the customer only moves the hour", async () => {
+    const me = await customer();
+    script = [addDosa()];
+    const first = await me.say("a dosa tomorrow at 8 pm");
+    const moved = await me.say("make it 9 pm");
+    expect(moved.preview.deliver_at).toBe(first.preview.deliver_at.replace("T20:", "T21:"));
+  });
+
+  it("ignores a time the customer never mentioned", async () => {
+    const me = await customer();
+    script = [addDosa(), [call("preview_order", { deliver_at: "2030-01-01T00:00" })]];
+    expect((await me.say("a dosa")).preview.deliver_at).toBeNull();
+  });
+
+  it("changes only the time when that is all the customer asks", async () => {
+    const me = await customer();
+    script = [addDosa()];
+    await me.say("a dosa");
+    script = [[{ text: "Sure." }]];
+    expect((await me.say("deliver it tomorrow at 1 pm")).preview.deliver_at).toMatch(/T13:00/);
+  });
+
+  it("says why a time is not possible, and orders nothing", async () => {
+    const me = await customer();
+    script = [addDosa(), [{ text: "Here you go." }]];
+    const turn = await me.say("a dosa today at 12 am");
+    expect(turn.text).toContain("earliest time");
+    expect(turn.preview).toBeUndefined();
+    await me.say("yes");
+    expect(await me.orders()).toHaveLength(0);
+  });
+});

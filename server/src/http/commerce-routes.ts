@@ -3,11 +3,12 @@ import { currentUser } from "../auth/tokens.js";
 import { clearCart, setCartItem, viewCart } from "../commerce/cart.js";
 import { getMenu, searchRestaurants } from "../commerce/catalog.js";
 import type { Rules } from "../commerce/delivery.js";
-import { addToCartInput, placeOrderInput, searchInput } from "../commerce/inputs.js";
+import { addToCartInput, placeOrderInput, previewInput, searchInput } from "../commerce/inputs.js";
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "../commerce/orders.js";
 import { addToGroup, closeGroup, groupItemInput, hostGroup, removeFromGroup, startGroup, viewGroup } from "../commerce/groups.js";
 import type { WeatherSource } from "../commerce/moment.js";
 import { suggestions } from "../commerce/suggest.js";
+import { payInput, payOrder } from "../commerce/payments.js";
 import { usualOrder } from "../commerce/usual.js";
 
 export interface CommerceDeps {
@@ -72,7 +73,7 @@ export function commerceRoutes(auth: RequestHandler, rules: Rules, { weather, li
   });
 
   router.post("/orders/preview", auth, async (req, res) => {
-    res.json(await previewOrder(currentUser(req), rules));
+    res.json(await previewOrder(currentUser(req), rules, previewInput.parse(req.body ?? {}).deliver_at));
   });
   router.post("/orders", auth, async (req, res) => {
     const input = placeOrderInput.parse(req.body);
@@ -99,7 +100,10 @@ export function commerceRoutes(auth: RequestHandler, rules: Rules, { weather, li
 
     const finished = () => order.status === "DELIVERED" || order.status === "CANCELLED";
     while (!finished() && !res.destroyed) {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      // An order for later does nothing for hours, so it is not checked every two seconds.
+      const waiting = order.status === "PLACED" && order.scheduled_for;
+      const soon = !waiting || new Date(waiting).getTime() - Date.now() < 5 * 60_000;
+      await new Promise((resolve) => setTimeout(resolve, soon ? 2000 : 20_000));
       const latest = await trackOrder(user, id).catch(() => undefined);
       if (!latest) break;
       if (latest.status !== order.status && !res.destroyed) {
@@ -110,6 +114,9 @@ export function commerceRoutes(auth: RequestHandler, rules: Rules, { weather, li
     res.end();
   });
 
+  router.post("/orders/:id/pay", auth, async (req, res) => {
+    res.json(await payOrder(currentUser(req), String(req.params.id), payInput.parse(req.body)));
+  });
   router.post("/orders/:id/cancel", auth, async (req, res) => {
     res.json(await cancelOrder(currentUser(req), String(req.params.id)));
   });

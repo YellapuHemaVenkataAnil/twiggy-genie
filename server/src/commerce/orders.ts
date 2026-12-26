@@ -4,14 +4,13 @@ import type { z } from "zod";
 import { AppError } from "../errors.js";
 import { priceCart } from "./cart.js";
 import { constraintsFor } from "./catalog.js";
-import type { Rules } from "./delivery.js";
+import { acceptsOrders, type Rules } from "./delivery.js";
 import { HIGH_VALUE_LIMIT } from "./guardrails.js";
 import type { placeOrderInput } from "./inputs.js";
-import { Cart, GroupOrder, Order, OrderConfirmation, type OrderRecord } from "./models.js";
+import { Cart, GroupOrder, Order, OrderConfirmation, Restaurant, type OrderRecord } from "./models.js";
+import { assertDeliverable, CONFIRMATION_TTL_MS, inIndia, parseDeliverAt } from "./schedule.js";
 import { CANCELLABLE } from "./status.js";
 import type { UserDoc } from "./users.js";
-
-export const CONFIRMATION_TTL_MS = 10 * 60_000;
 
 type PricedCart = Awaited<ReturnType<typeof priceCart>>;
 
@@ -27,6 +26,7 @@ function fingerprint(user: UserDoc, cart: PricedCart): string {
     user.address,
     user.location.lat,
     user.location.lng,
+    cart.deliver_at,
   ]);
 }
 
@@ -36,10 +36,32 @@ function assertOrderable(cart: PricedCart) {
   if (problem) throw new AppError(422, problem.code, problem.message);
 }
 
-export async function previewOrder(user: UserDoc, rules: Rules) {
+/** `deliverAt` is kept on the cart, so a later preview of the same cart keeps the time. "now" clears it. */
+export async function previewOrder(user: UserDoc, rules: Rules, deliverAt?: string, now = new Date()) {
   const cartDoc = await Cart.findOne({ userId: user._id });
-  const cart = await priceCart(user, rules, cartDoc);
+  let cart = await priceCart(user, rules, cartDoc);
   assertOrderable(cart);
+
+  const at = deliverAt === undefined ? cartDoc!.deliverAt : parseDeliverAt(deliverAt);
+  const saveTime = (time?: Date | null) =>
+    Cart.updateOne({ _id: cartDoc!._id }, time ? { $set: { deliverAt: time } } : { $unset: { deliverAt: 1 } });
+  if (at) {
+    try {
+      assertDeliverable(at, cart.eta_minutes!, now);
+      const restaurant = await Restaurant.findById(cart.restaurant_id).lean();
+      if (!acceptsOrders(restaurant!, rules, at)) {
+        throw new AppError(422, "RESTAURANT_CLOSED", `${cart.restaurant_name} is closed at that time`);
+      }
+    } catch (error) {
+      // A time kept from earlier that no longer works must not block every preview from now on.
+      if (deliverAt === undefined) await saveTime();
+      throw error;
+    }
+  }
+  if (deliverAt !== undefined) {
+    await saveTime(at);
+    cart = { ...cart, deliver_at: at ? inIndia(at) : null };
+  }
 
   const requires: ("confirm_high_value" | "confirm_over_budget" | "confirm_unverified_allergens")[] = [];
   const unverified = [...user.unverifiedAllergens, ...(cartDoc?.constraints.unverified ?? [])];
@@ -69,7 +91,7 @@ export async function previewOrder(user: UserDoc, rules: Rules) {
     userId: user._id,
     fingerprint: fingerprint(user, cart),
     requires,
-    expiresAt: new Date(Date.now() + CONFIRMATION_TTL_MS),
+    expiresAt: new Date(now.getTime() + CONFIRMATION_TTL_MS),
   });
 
   return {
@@ -80,6 +102,7 @@ export async function previewOrder(user: UserDoc, rules: Rules) {
     items: cart.items,
     total: cart.total,
     eta_minutes: cart.eta_minutes,
+    deliver_at: cart.deliver_at,
     delivery_address: user.address,
     warnings: cart.warnings,
     checks,
@@ -131,6 +154,8 @@ export async function placeOrder(
   let placed: HydratedDocument<OrderRecord> | undefined;
   await mongoose.connection.transaction(async (session) => {
     const now = new Date();
+    const step = rules.orderStepSeconds * 1000;
+    const scheduledFor = cart.deliver_at ? new Date(cart.deliver_at) : null;
     // The claim is atomic, so of two concurrent calls only one can win.
     const claimed = await OrderConfirmation.findOneAndUpdate(
       { _id: confirmation._id, userId: user._id, usedAt: null, expiresAt: { $gt: now } },
@@ -162,7 +187,9 @@ export async function placeOrder(
           etaMinutes: cart.eta_minutes!,
           status: "PLACED",
           history: [{ status: "PLACED", at: now }],
-          nextTransitionAt: new Date(now.getTime() + rules.orderStepSeconds * 1000),
+          scheduledFor,
+          // A scheduled order waits, then takes the simulator's remaining three steps to arrive on time.
+          nextTransitionAt: new Date(Math.max(now.getTime() + step, (scheduledFor?.getTime() ?? 0) - 3 * step)),
         },
       ],
       { session },
@@ -188,6 +215,12 @@ export function publicOrder(order: HydratedDocument<OrderRecord>) {
     total: order.total,
     delivery_address: order.address,
     eta_minutes: order.etaMinutes,
+    scheduled_for: order.scheduledFor ? inIndia(order.scheduledFor) : null,
+    payment: {
+      status: order.payment?.status ?? ("UNPAID" as const),
+      method: order.payment?.method ?? null,
+      reference: order.payment?.reference ?? null,
+    },
     placed_at: order.history[0]!.at.toISOString(),
     history: order.history.map((h) => ({ status: h.status, at: h.at.toISOString() })),
     can_cancel: (CANCELLABLE as readonly string[]).includes(order.status),
@@ -224,7 +257,15 @@ export async function cancelOrder(user: UserDoc, orderId: string) {
     },
     { returnDocument: "after" },
   );
-  if (cancelled) return publicOrder(cancelled);
+  if (cancelled) {
+    // Nobody can pay a cancelled order, so this sees every payment there will be.
+    const refunded = await Order.findOneAndUpdate(
+      { _id: orderId, "payment.status": "PAID" },
+      { $set: { "payment.status": "REFUNDED" } },
+      { returnDocument: "after" },
+    );
+    return publicOrder(refunded ?? cancelled);
+  }
 
   const order = await trackOrder(user, orderId);
   throw new AppError(409, "CANNOT_CANCEL", `An order that is ${order.status} cannot be cancelled`);

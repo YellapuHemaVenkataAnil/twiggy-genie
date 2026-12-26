@@ -21,6 +21,7 @@ import {
 import { cityWeather } from "../commerce/moment.js";
 import { geminiModels, rulesFrom, type Config } from "../config.js";
 import { AppError } from "../errors.js";
+import { backupLlm, withBackup } from "../genie/backup-llm.js";
 import { geminiLlm } from "../genie/llm.js";
 import { brevoMailer, type Mailer } from "../mail.js";
 import { mcpRoute } from "../mcp/route.js";
@@ -28,9 +29,12 @@ import { commerceRoutes } from "./commerce-routes.js";
 import { genieRoutes, type GenieDeps } from "./genie-routes.js";
 
 function genieDefaults(config: Config): GenieDeps {
-  const key = config.GEMINI_API_KEY;
+  const gemini = config.GEMINI_API_KEY ? geminiLlm(config.GEMINI_API_KEY, geminiModels(config)) : undefined;
+  const backup = config.BACKUP_LLM_KEY
+    ? backupLlm({ url: config.BACKUP_LLM_URL, key: config.BACKUP_LLM_KEY, model: config.BACKUP_LLM_MODEL })
+    : undefined;
   return {
-    llm: key ? geminiLlm(key, geminiModels(config)) : undefined,
+    llm: gemini && backup ? withBackup(gemini, backup) : (gemini ?? backup),
     mcpUrl: () => `http://127.0.0.1:${config.PORT}/mcp`,
   };
 }

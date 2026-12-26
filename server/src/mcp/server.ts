@@ -3,7 +3,7 @@ import { z, ZodError } from "zod";
 import { setCartItem, viewCart } from "../commerce/cart.js";
 import { getMenu, searchRestaurants } from "../commerce/catalog.js";
 import type { Rules } from "../commerce/delivery.js";
-import { addToCartShape, placeOrderShape, searchShape } from "../commerce/inputs.js";
+import { addToCartShape, placeOrderShape, previewShape, searchShape } from "../commerce/inputs.js";
 import { cancelOrder, placeOrder, previewOrder, trackOrder } from "../commerce/orders.js";
 import { usualOrder } from "../commerce/usual.js";
 import type { UserDoc } from "../commerce/users.js";
@@ -121,12 +121,12 @@ export function buildMcpServer(user: UserDoc, rules: Rules, menu: string[]): Mcp
     {
       title: "Preview the order",
       description:
-        "Price the cart and get a confirmation_id valid for 10 minutes. This does NOT order. Show the items, total, address and warnings to the customer and wait for their yes. The total is final: there is no delivery fee or tax.",
-      inputSchema: z.object({}),
+        "Price the cart and get a confirmation_id valid for 10 minutes. This does NOT order. Show the items, total, address and warnings to the customer and wait for their yes. The total is final: there is no delivery fee or tax. For an order for later pass deliver_at, and tell the customer the time.",
+      inputSchema: z.object(previewShape),
       outputSchema: out.previewOutput,
       annotations: writes,
     },
-    () => run(() => previewOrder(user, rules)),
+    ({ deliver_at }) => run(() => previewOrder(user, rules, deliver_at)),
   );
 
   server.registerTool(

@@ -1,3 +1,4 @@
+import { inIndia } from "../commerce/schedule.js";
 import type { UserDoc } from "../commerce/users.js";
 
 export function systemPrompt(user: UserDoc, cart: unknown, usual: unknown, moment?: string): string {
@@ -15,6 +16,7 @@ How to work:
 - "My usual" or "same as last time": add every dish of the usual order, with its quantities. If there is none yet, say so and ask what they would like.
 - If the request is a greeting or too vague and there is a usual order, make your one question whether they want it, naming its dishes and restaurant. Add nothing until they agree.
 - Choosing a dish: add it with add_to_cart, then call preview_order. The app shows the preview and asks for the yes itself, so after preview_order end with a statement, not a question.
+- For delivery at a later time, pass deliver_at to preview_order as Indian time, like ${inIndia(new Date()).slice(0, 16)}, which is the time now. Without a time, leave it out.
 - "Make it two" means set that dish's quantity to 2. To swap, set the old dish to 0 and add the new one in the same quantity.
 - "For two" means quantity 2. Order the quantity the customer asked for, even if large.
 - Pass allergies, diet and spending limits the customer states to the tools.

@@ -145,6 +145,22 @@ An id proves a preview happened, not that a person agreed. Genie therefore withh
 | Model quota | Falls back to the next of three models; one at its daily limit is rested for an hour |
 | Abuse | Rate limits on token, login, password reset, chat and `/mcp` |
 
+## Orders for later
+
+`preview_order` takes an optional `deliver_at`, so the time is part of the preview and of the fingerprint: a different time needs a new yes. It must leave room for cooking, travel and the 10 minutes a preview lasts, and be within 7 days. The order stays `PLACED`, and can be cancelled, until the simulator starts it in time to arrive as scheduled. In chat, common phrasings ("tomorrow at 8 pm", "kal raat 8 baje") are read by code, which overrides the model.
+
+## Payments (test mode)
+
+Paying is a separate step after an order exists, so it cannot weaken the confirmation. An order is cash on delivery unless paid online. The payment is one conditional write: a double click pays once, and cancelling refunds. No card or bank details are accepted. It is not an MCP tool, so no assistant can pay. A real gateway would replace `commerce/payments.ts` and add a signed webhook.
+
+## Model providers
+
+Genie tries its Gemini models in turn. If all fail before any text is shown and `BACKUP_LLM_KEY` is set, `genie/backup-llm.ts` sends the same conversation to an OpenAI-style service (Groq by default). The guardrails sit outside the model, so they hold for any provider.
+
+## Installable app
+
+The web app has a manifest and a service worker, so phones and desktops can install it. The worker stores only an offline page. Menus, prices and carts are never cached.
+
 ## Group orders
 
 The host shares a link with a random 128-bit code. Friends need no account. The code grants two things: adding dishes from that one restaurant, and removing a line the same friend added.

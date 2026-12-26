@@ -84,6 +84,7 @@ export const cartOutput = z.object({
   total: z.number(),
   eta_minutes: z.number().nullable(),
   max_total: z.number().nullable(),
+  deliver_at: z.string().nullable(),
   warnings: z.array(z.string()),
   problems: z.array(z.object({ code: z.string(), message: z.string() })),
 });
@@ -108,6 +109,7 @@ export const previewOutput = z.object({
   items: z.array(cartLine),
   total: z.number(),
   eta_minutes: z.number().nullable(),
+  deliver_at: z.string().nullable().describe("Scheduled time, or null for as soon as possible"),
   delivery_address: z.string(),
   warnings: z.array(z.string()),
   checks: z.array(z.string()).describe("Safety rules the server verified for this exact cart"),
@@ -125,6 +127,12 @@ export const orderOutput = z.object({
   total: z.number(),
   delivery_address: z.string(),
   eta_minutes: z.number(),
+  scheduled_for: z.string().nullable(),
+  payment: z.object({
+    status: z.enum(["UNPAID", "PAID", "REFUNDED"]).describe("UNPAID is paid on delivery"),
+    method: z.string().nullable(),
+    reference: z.string().nullable(),
+  }),
   placed_at: z.string(),
   history: z.array(z.object({ status, at: z.string() })),
   can_cancel: z.boolean(),
